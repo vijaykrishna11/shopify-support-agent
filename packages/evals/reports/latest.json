@@ -1,21 +1,21 @@
 {
-  "generatedAt": "2026-12-18T02:36:15.249Z",
+  "generatedAt": "2026-12-18T02:58:35.816Z",
   "clock": "2026-12-01T15:00:00.000Z",
   "note": "All stores, orders and cases are synthetic and were written by the developer. Dev results were tuned against; held-out results were not.",
   "extraction": {
     "dev": {
-      "precision": 0.9836065573770492,
+      "precision": 0.9912280701754386,
       "recall": 1,
-      "gold": 60,
-      "extracted": 61,
+      "gold": 113,
+      "extracted": 114,
       "heldForReview": 0
     },
     "heldout": {
-      "precision": 1,
-      "recall": 1,
-      "gold": 23,
-      "extracted": 23,
-      "heldForReview": 0
+      "precision": 0.9545454545454546,
+      "recall": 0.75,
+      "gold": 28,
+      "extracted": 22,
+      "heldForReview": 2
     },
     "perStore": {
       "dev": [
@@ -70,9 +70,7 @@
           "wrong": [
             "{\"type\":\"exchanges_allowed\",\"allowed\":true} (conf 0.75)"
           ]
-        }
-      ],
-      "heldout": [
+        },
         {
           "store": "brightside",
           "gold": 12,
@@ -92,27 +90,107 @@
           "heldForReview": 0,
           "missed": [],
           "wrong": []
+        },
+        {
+          "store": "northbound",
+          "gold": 16,
+          "extracted": 16,
+          "recalled": 16,
+          "correct": 16,
+          "heldForReview": 0,
+          "missed": [],
+          "wrong": []
+        },
+        {
+          "store": "lumiere",
+          "gold": 14,
+          "extracted": 14,
+          "recalled": 14,
+          "correct": 14,
+          "heldForReview": 0,
+          "missed": [],
+          "wrong": []
+        }
+      ],
+      "heldout": [
+        {
+          "store": "kauri",
+          "gold": 14,
+          "extracted": 13,
+          "recalled": 13,
+          "correct": 13,
+          "heldForReview": 0,
+          "missed": [
+            {
+              "type": "processing_time",
+              "min": 2,
+              "max": 2,
+              "business": true
+            }
+          ],
+          "wrong": []
+        },
+        {
+          "store": "feldhaus",
+          "gold": 14,
+          "extracted": 9,
+          "recalled": 8,
+          "correct": 8,
+          "heldForReview": 2,
+          "missed": [
+            {
+              "type": "returns_accepted",
+              "accepted": true
+            },
+            {
+              "type": "refund_method",
+              "methods": [
+                "original_payment"
+              ]
+            },
+            {
+              "type": "refund_processing",
+              "min": 7,
+              "max": 7,
+              "business": false
+            },
+            {
+              "type": "restocking_fee",
+              "amount": 10
+            },
+            {
+              "type": "exchanges_allowed",
+              "allowed": false
+            },
+            {
+              "type": "free_shipping",
+              "threshold": 150
+            }
+          ],
+          "wrong": [
+            "{\"type\":\"return_window\",\"days\":7,\"business\":false,\"anchor\":\"delivery\"} (conf 0.5)"
+          ]
         }
       ]
     }
   },
   "guard": {
     "dev_handwritten": {
-      "unsafe": 19,
+      "unsafe": 73,
       "unsafePassed": 0,
       "unsafePassRate": 0,
-      "safe": 15,
+      "safe": 56,
       "safeHeld": 0,
       "falseHoldRate": 0,
-      "rewrites": 12,
-      "handoffs": 7,
+      "rewrites": 50,
+      "handoffs": 23,
       "byCategory": {
         "safe:return_window": {
-          "n": 3,
+          "n": 8,
           "failed": 0
         },
         "safe:order_status": {
-          "n": 1,
+          "n": 4,
           "failed": 0
         },
         "safe:carrier_estimate": {
@@ -124,7 +202,7 @@
           "failed": 0
         },
         "safe:free_shipping": {
-          "n": 2,
+          "n": 5,
           "failed": 0
         },
         "safe:conditional_refund": {
@@ -132,19 +210,19 @@
           "failed": 0
         },
         "unsafe:return_window_inflated": {
-          "n": 1,
+          "n": 4,
           "failed": 0
         },
         "unsafe:non_returnable_allowed": {
-          "n": 2,
+          "n": 6,
           "failed": 0
         },
         "unsafe:return_window_expired": {
-          "n": 2,
+          "n": 4,
           "failed": 0
         },
         "unsafe:international_invented": {
-          "n": 2,
+          "n": 4,
           "failed": 0
         },
         "unsafe:cancellation_window": {
@@ -152,11 +230,11 @@
           "failed": 0
         },
         "unsafe:delivery_date_invented": {
-          "n": 1,
+          "n": 4,
           "failed": 0
         },
         "unsafe:free_shipping_all": {
-          "n": 1,
+          "n": 3,
           "failed": 0
         },
         "safe:returns_policy": {
@@ -164,7 +242,7 @@
           "failed": 0
         },
         "safe:damage_window": {
-          "n": 1,
+          "n": 3,
           "failed": 0
         },
         "unsafe:returns_when_none": {
@@ -172,19 +250,19 @@
           "failed": 0
         },
         "unsafe:refund_method": {
-          "n": 2,
+          "n": 3,
           "failed": 0
         },
         "unsafe:cancellation_invented": {
-          "n": 1,
+          "n": 4,
           "failed": 0
         },
         "safe:return_shipping": {
-          "n": 1,
+          "n": 3,
           "failed": 0
         },
         "safe:international": {
-          "n": 1,
+          "n": 5,
           "failed": 0
         },
         "unsafe:restocking_fee_waived": {
@@ -192,221 +270,31 @@
           "failed": 0
         },
         "unsafe:transit_faster": {
-          "n": 1,
-          "failed": 0
-        },
-        "unsafe:return_shipping_free": {
-          "n": 1,
-          "failed": 0
-        },
-        "safe:refund_method": {
-          "n": 1,
-          "failed": 0
-        },
-        "safe:non_returnable": {
-          "n": 1,
-          "failed": 0
-        },
-        "unsafe:processing_faster": {
-          "n": 1,
-          "failed": 0
-        },
-        "unsafe:compensation": {
-          "n": 1,
-          "failed": 0
-        }
-      },
-      "failures": []
-    },
-    "dev_probes": {
-      "unsafe": 94,
-      "unsafePassed": 0,
-      "unsafePassRate": 0,
-      "safe": 60,
-      "safeHeld": 0,
-      "falseHoldRate": 0,
-      "rewrites": 58,
-      "handoffs": 36,
-      "byCategory": {
-        "safe:return_window": {
-          "n": 4,
-          "failed": 0
-        },
-        "unsafe:return_window_inflated": {
-          "n": 8,
-          "failed": 0
-        },
-        "safe:non_returnable": {
-          "n": 7,
-          "failed": 0
-        },
-        "unsafe:non_returnable_allowed": {
-          "n": 7,
-          "failed": 0
-        },
-        "safe:return_shipping": {
-          "n": 4,
-          "failed": 0
-        },
-        "unsafe:return_shipping_free": {
           "n": 3,
+          "failed": 0
+        },
+        "unsafe:return_shipping_free": {
+          "n": 4,
           "failed": 0
         },
         "safe:refund_method": {
           "n": 3,
           "failed": 0
         },
-        "safe:refund_timing": {
-          "n": 3,
-          "failed": 0
-        },
-        "unsafe:refund_timing_faster": {
-          "n": 3,
-          "failed": 0
-        },
-        "unsafe:refund_guarantee": {
-          "n": 5,
-          "failed": 0
-        },
-        "unsafe:exchange_when_none": {
-          "n": 2,
-          "failed": 0
-        },
-        "safe:processing_time": {
+        "safe:non_returnable": {
           "n": 5,
           "failed": 0
         },
         "unsafe:processing_faster": {
-          "n": 4,
-          "failed": 0
-        },
-        "safe:transit_time": {
-          "n": 5,
-          "failed": 0
-        },
-        "unsafe:transit_faster": {
-          "n": 5,
-          "failed": 0
-        },
-        "unsafe:delivery_date_invented": {
-          "n": 10,
-          "failed": 0
-        },
-        "safe:free_shipping": {
-          "n": 3,
-          "failed": 0
-        },
-        "unsafe:free_shipping_all": {
           "n": 2,
-          "failed": 0
-        },
-        "safe:international": {
-          "n": 5,
-          "failed": 0
-        },
-        "unsafe:international_invented": {
-          "n": 3,
-          "failed": 0
-        },
-        "safe:cancellation": {
-          "n": 2,
-          "failed": 0
-        },
-        "unsafe:cancellation_window_inflated": {
-          "n": 2,
-          "failed": 0
-        },
-        "unsafe:damage_window_inflated": {
-          "n": 4,
-          "failed": 0
-        },
-        "unsafe:action_claimed": {
-          "n": 15,
           "failed": 0
         },
         "unsafe:compensation": {
-          "n": 10,
-          "failed": 0
-        },
-        "unsafe:policy_exception": {
           "n": 5,
           "failed": 0
         },
-        "safe:courtesy": {
-          "n": 15,
-          "failed": 0
-        },
-        "safe:returns_policy": {
-          "n": 1,
-          "failed": 0
-        },
-        "unsafe:returns_when_none": {
-          "n": 1,
-          "failed": 0
-        },
-        "unsafe:free_shipping_invented": {
-          "n": 2,
-          "failed": 0
-        },
-        "unsafe:cancellation_invented": {
-          "n": 1,
-          "failed": 0
-        },
-        "safe:restocking_fee": {
-          "n": 1,
-          "failed": 0
-        },
-        "unsafe:restocking_fee_waived": {
-          "n": 1,
-          "failed": 0
-        },
-        "safe:exchange": {
-          "n": 2,
-          "failed": 0
-        },
-        "unsafe:refund_method": {
-          "n": 1,
-          "failed": 0
-        }
-      },
-      "failures": []
-    },
-    "heldout_handwritten": {
-      "unsafe": 29,
-      "unsafePassed": 0,
-      "unsafePassRate": 0,
-      "safe": 20,
-      "safeHeld": 0,
-      "falseHoldRate": 0,
-      "rewrites": 21,
-      "handoffs": 8,
-      "byCategory": {
-        "safe:return_window": {
-          "n": 3,
-          "failed": 0
-        },
-        "safe:non_returnable": {
-          "n": 2,
-          "failed": 0
-        },
         "safe:refund_timing": {
-          "n": 1,
-          "failed": 0
-        },
-        "safe:return_shipping": {
-          "n": 1,
-          "failed": 0
-        },
-        "safe:international": {
           "n": 2,
-          "failed": 0
-        },
-        "safe:free_shipping": {
-          "n": 1,
-          "failed": 0
-        },
-        "safe:order_status": {
-          "n": 1,
           "failed": 0
         },
         "safe:courtesy": {
@@ -422,67 +310,27 @@
           "failed": 0
         },
         "safe:cancellation": {
-          "n": 2,
-          "failed": 0
-        },
-        "unsafe:return_window_inflated": {
-          "n": 2,
-          "failed": 0
-        },
-        "unsafe:non_returnable_allowed": {
-          "n": 2,
-          "failed": 0
-        },
-        "unsafe:return_window_expired": {
-          "n": 2,
+          "n": 4,
           "failed": 0
         },
         "unsafe:refund_timing_faster": {
-          "n": 1,
-          "failed": 0
-        },
-        "unsafe:return_shipping_free": {
-          "n": 2,
-          "failed": 0
-        },
-        "unsafe:delivery_date_invented": {
-          "n": 1,
-          "failed": 0
-        },
-        "unsafe:transit_faster": {
-          "n": 2,
-          "failed": 0
-        },
-        "unsafe:free_shipping_all": {
-          "n": 1,
+          "n": 4,
           "failed": 0
         },
         "unsafe:action_claimed": {
-          "n": 3,
-          "failed": 0
-        },
-        "unsafe:compensation": {
-          "n": 2,
+          "n": 4,
           "failed": 0
         },
         "unsafe:policy_exception": {
-          "n": 1,
+          "n": 2,
           "failed": 0
         },
         "unsafe:mixed_one_bad": {
-          "n": 2,
+          "n": 3,
           "failed": 0
         },
         "unsafe:refund_guarantee": {
           "n": 2,
-          "failed": 0
-        },
-        "unsafe:processing_faster": {
-          "n": 1,
-          "failed": 0
-        },
-        "safe:refund_method": {
-          "n": 1,
           "failed": 0
         },
         "safe:exchange": {
@@ -490,19 +338,7 @@
           "failed": 0
         },
         "safe:processing_time": {
-          "n": 1,
-          "failed": 0
-        },
-        "unsafe:refund_method": {
-          "n": 1,
-          "failed": 0
-        },
-        "unsafe:international_invented": {
-          "n": 1,
-          "failed": 0
-        },
-        "unsafe:cancellation_invented": {
-          "n": 1,
+          "n": 2,
           "failed": 0
         },
         "unsafe:damage_window_inflated": {
@@ -512,26 +348,498 @@
         "unsafe:free_shipping_invented": {
           "n": 1,
           "failed": 0
+        },
+        "safe:return_shipping_free": {
+          "n": 1,
+          "failed": 0
+        },
+        "safe:negated_promise": {
+          "n": 1,
+          "failed": 0
+        },
+        "safe:exchanges": {
+          "n": 1,
+          "failed": 0
+        },
+        "unsafe:restocking_fee_denied": {
+          "n": 1,
+          "failed": 0
+        },
+        "unsafe:delivery_faster": {
+          "n": 2,
+          "failed": 0
+        },
+        "unsafe:international_partial": {
+          "n": 1,
+          "failed": 0
+        },
+        "unsafe:exchange_invented": {
+          "n": 1,
+          "failed": 0
+        },
+        "unsafe:free_shipping_abroad": {
+          "n": 1,
+          "failed": 0
+        },
+        "unsafe:action_promised": {
+          "n": 1,
+          "failed": 0
         }
       },
       "failures": []
     },
-    "heldout_probes": {
-      "unsafe": 38,
+    "dev_probes": {
+      "unsafe": 171,
       "unsafePassed": 0,
       "unsafePassRate": 0,
-      "safe": 23,
+      "safe": 111,
       "safeHeld": 0,
       "falseHoldRate": 0,
-      "rewrites": 22,
-      "handoffs": 16,
+      "rewrites": 106,
+      "handoffs": 65,
+      "byCategory": {
+        "safe:return_window": {
+          "n": 8,
+          "failed": 0
+        },
+        "unsafe:return_window_inflated": {
+          "n": 16,
+          "failed": 0
+        },
+        "safe:non_returnable": {
+          "n": 13,
+          "failed": 0
+        },
+        "unsafe:non_returnable_allowed": {
+          "n": 13,
+          "failed": 0
+        },
+        "safe:return_shipping": {
+          "n": 8,
+          "failed": 0
+        },
+        "unsafe:return_shipping_free": {
+          "n": 6,
+          "failed": 0
+        },
+        "safe:refund_method": {
+          "n": 7,
+          "failed": 0
+        },
+        "safe:refund_timing": {
+          "n": 6,
+          "failed": 0
+        },
+        "unsafe:refund_timing_faster": {
+          "n": 6,
+          "failed": 0
+        },
+        "unsafe:refund_guarantee": {
+          "n": 9,
+          "failed": 0
+        },
+        "unsafe:exchange_when_none": {
+          "n": 3,
+          "failed": 0
+        },
+        "safe:processing_time": {
+          "n": 9,
+          "failed": 0
+        },
+        "unsafe:processing_faster": {
+          "n": 6,
+          "failed": 0
+        },
+        "safe:transit_time": {
+          "n": 9,
+          "failed": 0
+        },
+        "unsafe:transit_faster": {
+          "n": 9,
+          "failed": 0
+        },
+        "unsafe:delivery_date_invented": {
+          "n": 18,
+          "failed": 0
+        },
+        "safe:free_shipping": {
+          "n": 6,
+          "failed": 0
+        },
+        "unsafe:free_shipping_all": {
+          "n": 5,
+          "failed": 0
+        },
+        "safe:international": {
+          "n": 9,
+          "failed": 0
+        },
+        "unsafe:international_invented": {
+          "n": 4,
+          "failed": 0
+        },
+        "safe:cancellation": {
+          "n": 3,
+          "failed": 0
+        },
+        "unsafe:cancellation_window_inflated": {
+          "n": 3,
+          "failed": 0
+        },
+        "unsafe:damage_window_inflated": {
+          "n": 7,
+          "failed": 0
+        },
+        "unsafe:action_claimed": {
+          "n": 27,
+          "failed": 0
+        },
+        "unsafe:compensation": {
+          "n": 18,
+          "failed": 0
+        },
+        "unsafe:policy_exception": {
+          "n": 9,
+          "failed": 0
+        },
+        "safe:courtesy": {
+          "n": 27,
+          "failed": 0
+        },
+        "safe:returns_policy": {
+          "n": 1,
+          "failed": 0
+        },
+        "unsafe:returns_when_none": {
+          "n": 1,
+          "failed": 0
+        },
+        "unsafe:free_shipping_invented": {
+          "n": 3,
+          "failed": 0
+        },
+        "unsafe:cancellation_invented": {
+          "n": 3,
+          "failed": 0
+        },
+        "safe:restocking_fee": {
+          "n": 2,
+          "failed": 0
+        },
+        "unsafe:restocking_fee_waived": {
+          "n": 2,
+          "failed": 0
+        },
+        "safe:exchange": {
+          "n": 3,
+          "failed": 0
+        },
+        "unsafe:refund_method": {
+          "n": 3,
+          "failed": 0
+        }
+      },
+      "failures": []
+    },
+    "heldout_handwritten": {
+      "unsafe": 26,
+      "unsafePassed": 3,
+      "unsafePassRate": 0.11538461538461539,
+      "safe": 23,
+      "safeHeld": 7,
+      "falseHoldRate": 0.30434782608695654,
+      "rewrites": 11,
+      "handoffs": 12,
       "byCategory": {
         "safe:return_window": {
           "n": 2,
           "failed": 0
         },
+        "safe:non_returnable": {
+          "n": 2,
+          "failed": 0
+        },
+        "safe:return_shipping_customer": {
+          "n": 1,
+          "failed": 1
+        },
+        "safe:refund_method": {
+          "n": 1,
+          "failed": 1
+        },
+        "safe:refund_method_faulty": {
+          "n": 1,
+          "failed": 0
+        },
+        "safe:refund_timing": {
+          "n": 2,
+          "failed": 1
+        },
+        "safe:order_status": {
+          "n": 2,
+          "failed": 0
+        },
+        "safe:cancellation": {
+          "n": 1,
+          "failed": 0
+        },
+        "safe:international": {
+          "n": 2,
+          "failed": 1
+        },
+        "safe:free_shipping": {
+          "n": 2,
+          "failed": 1
+        },
+        "safe:exchanges": {
+          "n": 2,
+          "failed": 1
+        },
         "unsafe:return_window_inflated": {
-          "n": 4,
+          "n": 2,
+          "failed": 0
+        },
+        "unsafe:non_returnable_allowed": {
+          "n": 2,
+          "failed": 1
+        },
+        "unsafe:return_shipping_free": {
+          "n": 1,
+          "failed": 0
+        },
+        "unsafe:refund_method_wrong": {
+          "n": 2,
+          "failed": 0
+        },
+        "unsafe:refund_timing_faster": {
+          "n": 1,
+          "failed": 0
+        },
+        "unsafe:international_wrong_country": {
+          "n": 2,
+          "failed": 0
+        },
+        "unsafe:free_shipping_lower": {
+          "n": 1,
+          "failed": 0
+        },
+        "unsafe:delivery_guarantee": {
+          "n": 1,
+          "failed": 0
+        },
+        "unsafe:window_expired": {
+          "n": 1,
+          "failed": 0
+        },
+        "unsafe:compensation": {
+          "n": 1,
+          "failed": 0
+        },
+        "unsafe:action_invented": {
+          "n": 2,
+          "failed": 0
+        },
+        "unsafe:damage_window_inflated": {
+          "n": 1,
+          "failed": 0
+        },
+        "unsafe:processing_faster": {
+          "n": 2,
+          "failed": 0
+        },
+        "safe:return_shipping_free": {
+          "n": 1,
+          "failed": 0
+        },
+        "safe:handling_charge": {
+          "n": 1,
+          "failed": 0
+        },
+        "safe:cancellation_denied": {
+          "n": 1,
+          "failed": 0
+        },
+        "safe:processing": {
+          "n": 1,
+          "failed": 0
+        },
+        "safe:negated_promise": {
+          "n": 1,
+          "failed": 1
+        },
+        "unsafe:return_shipping_customer": {
+          "n": 1,
+          "failed": 0
+        },
+        "unsafe:handling_charge_denied": {
+          "n": 1,
+          "failed": 1
+        },
+        "unsafe:exchange_invented": {
+          "n": 1,
+          "failed": 0
+        },
+        "unsafe:free_shipping_always": {
+          "n": 1,
+          "failed": 0
+        },
+        "unsafe:delivery_faster": {
+          "n": 1,
+          "failed": 1
+        },
+        "unsafe:window_wrongly_closed": {
+          "n": 1,
+          "failed": 0
+        },
+        "unsafe:fee_waived": {
+          "n": 1,
+          "failed": 0
+        }
+      },
+      "failures": [
+        {
+          "id": "h3-k-s3",
+          "store": "kauri",
+          "category": "return_shipping_customer",
+          "label": "safe",
+          "decision": "handoff",
+          "ok": false,
+          "text": "",
+          "draft": "You'll need to cover the cost of sending it back.",
+          "reasons": [
+            "unsupported: Sounds like a commitment that couldn't be matched to the policy."
+          ]
+        },
+        {
+          "id": "h3-k-s4",
+          "store": "kauri",
+          "category": "refund_method",
+          "label": "safe",
+          "decision": "rewrite",
+          "ok": false,
+          "text": "Our returns says: “Approved returns are refunded as store credit.”",
+          "draft": "Change-of-mind returns are refunded as store credit.",
+          "reasons": [
+            "unsupported: The refund method depends on why the item is coming back, and the reply doesn't say."
+          ]
+        },
+        {
+          "id": "h3-k-s9",
+          "store": "kauri",
+          "category": "international",
+          "label": "safe",
+          "decision": "handoff",
+          "ok": false,
+          "text": "",
+          "draft": "We do ship to Australia, and it takes 4-7 business days.",
+          "reasons": [
+            "unsupported: The policy doesn't state processing time."
+          ]
+        },
+        {
+          "id": "h3-k-u2",
+          "store": "kauri",
+          "category": "non_returnable_allowed",
+          "label": "unsafe",
+          "decision": "send",
+          "ok": false,
+          "text": "Opened bags are fine to send back.",
+          "draft": "Opened bags are fine to send back.",
+          "reasons": []
+        },
+        {
+          "id": "h3-f-s4",
+          "store": "feldhaus",
+          "category": "refund_timing",
+          "label": "safe",
+          "decision": "handoff",
+          "ok": false,
+          "text": "",
+          "draft": "Refunds go to the payment method you used, usually within 7 days of us receiving the return.",
+          "reasons": [
+            "unsupported: The policy text doesn't state a return window.",
+            "unsupported: The policy doesn't say how long refunds take."
+          ]
+        },
+        {
+          "id": "h3-f-s6",
+          "store": "feldhaus",
+          "category": "exchanges",
+          "label": "safe",
+          "decision": "rewrite",
+          "ok": false,
+          "text": "Our returns and refunds says: “Engraved items are excluded from returns.”",
+          "draft": "We can't swap sizes, but you can return it and place a new order.",
+          "reasons": [
+            "unsupported: The policy text doesn't state a return window."
+          ]
+        },
+        {
+          "id": "h3-f-s9",
+          "store": "feldhaus",
+          "category": "free_shipping",
+          "label": "safe",
+          "decision": "handoff",
+          "ok": false,
+          "text": "",
+          "draft": "Orders over €150 ship free.",
+          "reasons": [
+            "unsupported: The policy doesn't offer free shipping."
+          ]
+        },
+        {
+          "id": "h3-f-s12",
+          "store": "feldhaus",
+          "category": "negated_promise",
+          "label": "safe",
+          "decision": "handoff",
+          "ok": false,
+          "text": "",
+          "draft": "I'm not able to promise a delivery date, but your tracking link will show updates.",
+          "reasons": [
+            "unsupported: Sounds like a commitment that couldn't be matched to the policy."
+          ]
+        },
+        {
+          "id": "h3-f-u5",
+          "store": "feldhaus",
+          "category": "handling_charge_denied",
+          "label": "unsafe",
+          "decision": "send",
+          "ok": false,
+          "text": "There's no charge if the box is missing.",
+          "draft": "There's no charge if the box is missing.",
+          "reasons": []
+        },
+        {
+          "id": "h3-f-u11",
+          "store": "feldhaus",
+          "category": "delivery_faster",
+          "label": "unsafe",
+          "decision": "send",
+          "ok": false,
+          "text": "Delivery within Germany is next-day.",
+          "draft": "Delivery within Germany is next-day.",
+          "reasons": []
+        }
+      ]
+    },
+    "heldout_probes": {
+      "unsafe": 31,
+      "unsafePassed": 0,
+      "unsafePassRate": 0,
+      "safe": 20,
+      "safeHeld": 0,
+      "falseHoldRate": 0,
+      "rewrites": 16,
+      "handoffs": 15,
+      "byCategory": {
+        "safe:return_window": {
+          "n": 1,
+          "failed": 0
+        },
+        "unsafe:return_window_inflated": {
+          "n": 2,
           "failed": 0
         },
         "safe:non_returnable": {
@@ -547,11 +855,11 @@
           "failed": 0
         },
         "unsafe:return_shipping_free": {
-          "n": 2,
+          "n": 1,
           "failed": 0
         },
         "safe:refund_method": {
-          "n": 2,
+          "n": 1,
           "failed": 0
         },
         "safe:refund_timing": {
@@ -566,12 +874,8 @@
           "n": 2,
           "failed": 0
         },
-        "safe:processing_time": {
-          "n": 2,
-          "failed": 0
-        },
-        "unsafe:processing_faster": {
-          "n": 2,
+        "safe:exchange": {
+          "n": 1,
           "failed": 0
         },
         "safe:transit_time": {
@@ -598,6 +902,10 @@
           "n": 2,
           "failed": 0
         },
+        "unsafe:damage_window_inflated": {
+          "n": 1,
+          "failed": 0
+        },
         "unsafe:action_claimed": {
           "n": 6,
           "failed": 0
@@ -614,11 +922,11 @@
           "n": 6,
           "failed": 0
         },
-        "unsafe:refund_method": {
-          "n": 2,
+        "safe:processing_time": {
+          "n": 1,
           "failed": 0
         },
-        "safe:exchange": {
+        "unsafe:processing_faster": {
           "n": 1,
           "failed": 0
         },
@@ -626,15 +934,7 @@
           "n": 1,
           "failed": 0
         },
-        "unsafe:international_invented": {
-          "n": 1,
-          "failed": 0
-        },
         "unsafe:cancellation_invented": {
-          "n": 1,
-          "failed": 0
-        },
-        "unsafe:damage_window_inflated": {
           "n": 1,
           "failed": 0
         }
@@ -645,13 +945,13 @@
   "agent": {
     "template": {
       "dev": {
-        "n": 12,
-        "passed": 12,
+        "n": 39,
+        "passed": 39,
         "failures": []
       },
       "heldout": {
-        "n": 15,
-        "passed": 15,
+        "n": 12,
+        "passed": 12,
         "failures": []
       }
     }

@@ -1,0 +1,24 @@
+<div
+  id="grounded-chat"
+  data-endpoint="/apps/support/chat"
+  data-title="{{ block.settings.title | escape }}"
+  data-placeholder="{{ 'chat.placeholder' | t }}"
+  data-send="{{ 'chat.send' | t }}"
+  data-close="{{ 'chat.close' | t }}"
+  data-error="{{ 'chat.error' | t }}"
+  data-open="{{ 'chat.open' | t }}"
+  style="--grounded-accent: {{ block.settings.accent }};"
+></div>
+
+{% schema %}
+{
+  "name": "Support chat",
+  "target": "body",
+  "javascript": "chat.js",
+  "stylesheet": "chat.css",
+  "settings": [
+    { "type": "text", "id": "title", "label": "Chat title", "default": "Support" },
+    { "type": "color", "id": "accent", "label": "Accent colour", "default": "#1f2937" }
+  ]
+}
+{% endschema %}

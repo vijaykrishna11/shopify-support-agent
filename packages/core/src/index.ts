@@ -12,3 +12,4 @@ export * from "./agent/retrieve.js";
 export * from "./agent/drafter.js";
 export * from "./agent/agent.js";
 export * from "./probes.js";
+export * from "./describe.js";

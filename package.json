@@ -10,7 +10,7 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "test": "npm run test --workspace @grounded/core --workspace @grounded/evals",
+    "test": "npm run test --workspace @grounded/core --workspace @grounded/evals --workspace @grounded/shopify-app",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "eval": "npm run eval --workspace @grounded/evals",
     "eval:ci": "npm run eval:ci --workspace @grounded/evals"

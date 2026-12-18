@@ -1,0 +1,134 @@
+// Database for the Shopify app. SQLite for development; switch the provider for
+// production (see README). Shopper messages are stored so the merchant can read
+// hand-offs; they are deleted by the customers/redact and shop/redact webhooks.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:dev.sqlite"
+}
+
+model Session {
+  id                  String    @id
+  shop                String
+  state               String
+  isOnline            Boolean   @default(false)
+  scope               String?
+  expires             DateTime?
+  accessToken         String
+  userId              BigInt?
+  firstName           String?
+  lastName            String?
+  email               String?
+  accountOwner        Boolean   @default(false)
+  locale              String?
+  collaborator        Boolean?  @default(false)
+  emailVerified       Boolean?  @default(false)
+  refreshToken        String?
+  refreshTokenExpires DateTime?
+}
+
+model ShopSettings {
+  shop                String    @id
+  shopName            String    @default("")
+  country             String    @default("US")
+  currency            String    @default("USD")
+  timezone            String    @default("UTC")
+  // The chat widget answers shoppers only after the merchant turns it on.
+  enabled             Boolean   @default(false)
+  mode                String    @default("rewrite")
+  minAutoConfidence   Float     @default(0.6)
+  // JSON array of CompensationKind
+  allowedCompensation String    @default("[]")
+  handoffResponseTime String?
+  supportEmail        String?
+  agentName           String    @default("the support assistant")
+  // Cached from Shopify billing whenever the merchant opens the app.
+  plan                String    @default("Free")
+  policiesSyncedAt    DateTime?
+  uninstalledAt       DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+}
+
+model PolicyDoc {
+  id       String   @id @default(cuid())
+  shop     String
+  docKey   String
+  kind     String
+  title    String
+  body     String
+  url      String?
+  syncedAt DateTime @default(now())
+
+  @@unique([shop, docKey])
+}
+
+model PolicyFact {
+  id         String   @id @default(cuid())
+  shop       String
+  // Stable key: fact type, value and quoted text. Keeps the merchant's review across syncs.
+  key        String
+  valueJson  String
+  sourceJson String?
+  confidence Float
+  status     String   @default("auto")
+  conflict   Boolean  @default(false)
+  updatedAt  DateTime @updatedAt
+
+  @@unique([shop, key])
+  @@index([shop, status])
+}
+
+model Conversation {
+  id        String    @id @default(cuid())
+  shop      String
+  stateJson String    @default("{}")
+  turns     Int       @default(0)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  messages  Message[]
+
+  @@index([shop, createdAt])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String
+  text           String
+  outcome        String?
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+model GuardEvent {
+  id             String   @id @default(cuid())
+  shop           String
+  conversationId String?
+  decision       String
+  blockedJson    String   @default("[]")
+  createdAt      DateTime @default(now())
+
+  @@index([shop, createdAt])
+}
+
+model Handoff {
+  id                 String   @id @default(cuid())
+  shop               String
+  conversationId     String
+  intent             String
+  orderName          String?
+  reasonsJson        String
+  blockedJson        String   @default("[]")
+  lastShopperMessage String
+  status             String   @default("open")
+  createdAt          DateTime @default(now())
+
+  @@index([shop, status])
+}

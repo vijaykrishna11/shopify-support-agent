@@ -13,6 +13,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run setup --workspace @grounded/shopify-app
       - run: npm run typecheck
       - run: npm test
       - run: npm run eval:ci
+      - run: npm run build --workspace @grounded/shopify-app

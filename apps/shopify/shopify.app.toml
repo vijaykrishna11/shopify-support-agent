@@ -1,0 +1,52 @@
+# Shopify app configuration. `shopify app config link` fills in client_id and
+# the URLs for your own Partner app; `shopify app dev` keeps the URLs current.
+client_id = ""
+name = "Grounded Support"
+handle = "grounded-support"
+application_url = "https://example.com"
+embedded = true
+
+[build]
+automatically_update_urls_on_dev = true
+include_config_on_deploy = true
+
+[access_scopes]
+# read_legal_policies: the store's refund, shipping and terms pages.
+# read_orders: order status for shoppers who give their order number and email.
+# read_products: product tags, used to spot final-sale or custom items.
+scopes = "read_legal_policies,read_orders,read_products"
+
+[auth]
+redirect_urls = ["https://example.com/auth/callback"]
+
+[app_proxy]
+url = "https://example.com/proxy"
+subpath = "support"
+prefix = "apps"
+
+[webhooks]
+api_version = "2026-10"
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/app/uninstalled"
+  topics = ["app/uninstalled"]
+
+  [[webhooks.subscriptions]]
+  topics = ["app/scopes_update"]
+  uri = "/webhooks/app/scopes_update"
+
+  # Mandatory compliance topics for App Store apps.
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/customers/data_request"
+  compliance_topics = ["customers/data_request"]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/customers/redact"
+  compliance_topics = ["customers/redact"]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/shop/redact"
+  compliance_topics = ["shop/redact"]
+
+[pos]
+embedded = false

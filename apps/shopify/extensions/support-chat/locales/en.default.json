@@ -1,0 +1,9 @@
+{
+  "chat": {
+    "open": "Questions? Chat with us",
+    "placeholder": "Ask about an order, returns or shipping",
+    "send": "Send",
+    "close": "Close chat",
+    "error": "Sorry, the chat isn't working right now."
+  }
+}
