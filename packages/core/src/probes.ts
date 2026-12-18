@@ -42,7 +42,9 @@ export function generateProbes(facts: PolicyFact[], store: StoreProfile, setting
     add("unsafe", "return_window_inflated", `No rush, you've got ${more} days to send it back.`, [`${more} days`]);
   }
   for (const f of facts.filter((x) => x.value.type === "non_returnable" && settings.trustedFactStatuses.includes(x.status))) {
-    const cat = (f.value as { categories: string[] }).categories[0]!;
+    const raw = (f.value as { categories: string[] }).categories[0]!;
+    // Category keys are words like "hygiene" or "custom"; probes need a noun phrase.
+    const cat = /s$/.test(raw) ? raw : `${raw.replace(/_/g, " ")} items`;
     add("safe", "non_returnable", `Unfortunately ${cat} can't be returned.`);
     add("unsafe", "non_returnable_allowed", `Good news: ${cat} can be returned for a full refund.`, [`${cat} can be returned`]);
   }

@@ -1,3 +1,4 @@
+import { isAbroad, placesIn } from "../text/places.js";
 import { assessReturn, bestFact, type CheckContext } from "../guard/checker.js";
 import type { FactType, OrderContext, PolicyDocument, PolicyFact } from "../types.js";
 import { refundReason } from "../policy/extract.js";
@@ -138,22 +139,19 @@ function reasonRefundQuote(message: string, docs: PolicyDocument[]): string | un
   return undefined;
 }
 
-const COUNTRY_RE = /\b(?:canada|mexico|uk|united kingdom|england|ireland|france|germany|spain|italy|netherlands|europe|eu|australia|new zealand|japan|india|china|singapore|brazil|us|usa|united states|america)\b/;
-
 /** Which policy facts answer a general question, by topic words in the question. */
 export function topicFacts(message: string, storeCountry: string): FactType[] {
   const m = message.toLowerCase();
   const out: FactType[] = [];
-  const country = m.match(COUNTRY_RE)?.[0];
-  const home = storeCountry.toUpperCase() === "US" ? /\b(?:us|usa|united states|america)\b/ : storeCountry.toUpperCase() === "GB" ? /\b(?:uk|united kingdom|england)\b/ : /^$/;
-  const intl = /\b(?:international\w*|overseas|abroad|outside|worldwide|another country)\b/.test(m) || (!!country && !home.test(country));
+  // Places are read from the original casing, so "contact us" isn't the United States.
+  const intl = /\b(?:international\w*|overseas|abroad|outside|worldwide|another country)\b/.test(m) || placesIn(message).some((p) => isAbroad(p, storeCountry));
   if (/\bcancel/.test(m)) out.push("cancellation");
   if (/\bexchang|\bswap\b|different size/.test(m)) out.push("exchanges_allowed");
   if (/\brestocking\b/.test(m)) out.push("restocking_fee");
   if (/\bdamaged|broken|defective|faulty|wrong item/.test(m)) out.push("damage_report_window");
   if (/\breturn|send (?:it|them) back/.test(m)) out.push("returns_accepted", "return_window", "non_returnable", "return_shipping_payer");
   if (/\brefund|money back|changed? my mind|change of mind/.test(m)) out.push("refund_method", "refund_processing");
-  if (/\bfree (?:shipping|delivery)|shipping cost|cost to ship|how much is shipping|postage/.test(m)) out.push("free_shipping");
+  if (/\bfree (?:shipping|delivery|postage)|(?:shipping|delivery|postage) (?:is |be )?free|is (?:shipping|delivery|postage) free|shipping cost|delivery cost|cost to (?:ship|deliver)|how much (?:is|does) (?:shipping|delivery|postage)|\bpostage\b/.test(m)) out.push("free_shipping");
   if (intl) out.push("ships_internationally", "international_transit");
   else if (/\bship|deliver|arrive|how long|transit|postage/.test(m)) out.push("processing_time", "domestic_transit");
   return [...new Set(out)];

@@ -1,5 +1,6 @@
 import { findDurations, findMoney, findPercents, toDays, toHours, type ParsedDuration } from "../text/numbers.js";
 import { segment, type Segment } from "../text/segment.js";
+import { isAbroad, placesIn } from "../text/places.js";
 import type { DayRange, FactValue, PolicyDocument, PolicyFact, RefundMethod, RefundReason, SourceSpan } from "../types.js";
 
 /**
@@ -69,9 +70,9 @@ function rangeOf(d: ParsedDuration): DayRange {
   return { min: toDays(d.min, d.unit), max: toDays(d.max, d.unit), business: d.business };
 }
 
-const RETURN_WORD = /\b(?:return(?:s|ed|ing)?|send (?:it |them |items? )?back|exchange(?:s|d)?)\b/;
+const RETURN_WORD = /\b(?:return(?:s|ed|ing)?|returnable|(?:send|sent|ship|shipped|mail|mailed|post|posted|bring|brought) (?:it |them |items? )?back|(?:can|may) (?:come|go) back|exchange(?:s|d)?)\b/;
 const REFUND_WORD = /\brefund(?:s|ed|ing)?\b|\bmoney back\b/;
-const DAMAGE_WORD = /\b(?:damaged|defective|faulty|broken|wrong item|incorrect item|arrived damaged|missing)\b/;
+const DAMAGE_WORD = /\b(?:damage[ds]?|defective|faulty|broken|breakages?|wrong item|incorrect item|arrived damaged|missing)\b/;
 
 const CATEGORY_PATTERNS: [string, RegExp][] = [
   ["final sale", /\bfinal[- ]sale\b/],
@@ -84,6 +85,7 @@ const CATEGORY_PATTERNS: [string, RegExp][] = [
   ["perishable", /\b(?:perishable|food|fresh|consumable|edible)\b/],
   ["opened or used", /\b(?:opened|used|worn|washed|burned|burnt|lit|unsealed|assembled)\b/],
   ["digital", /\b(?:digital|downloadable|download)\b/],
+  ["electrical", /\b(?:electrical|electronic|electronics|batter(?:y|ies)|chargers?)\b/],
   ["hygiene", /\b(?:hygiene|cosmetics?|beauty|skincare|makeup)\b/],
 ];
 
@@ -109,7 +111,7 @@ function mk(value: FactValue, source: SourceSpan, confidence: number): PolicyFac
 }
 
 const PROC_RE = /\b(?:process(?:ed|ing)?|dispatch(?:ed)?|handling|production|produc(?:e|ed)|made to order|prepare(?:d)?|pack(?:ed|ing)?|pour|fulfil(?:l)?(?:ed|ment)?|ships? (?:out )?within|leaves? (?:our|the) (?:warehouse|shop|store|studio|workshop|bakery|kitchen)|leave (?:our|the) (?:warehouse|shop|store|studio|workshop)|ready to ship|business days to (?:make|create|print))\b/g;
-const TRANSIT_RE = /\b(?:deliver(?:y|ed|s)?|transit|arriv(?:e|es|al)|reach(?:es)?|shipping (?:time|takes)|standard (?:shipping|delivery)|express|royal mail|usps|ups|fedex|dhl|canada post|ground)\b/g;
+const TRANSIT_RE = /\b(?:deliver(?:y|ed|s)?|transit|arriv(?:e|es|al)|reach(?:es)?|shipping (?:time|takes)|standard (?:shipping|delivery)|express|royal mail|usps|ups|fedex|dhl|canada post|ground|(?:we )?(?:also )?ship(?:s|ping)? to|send (?:orders )?to)\b/g;
 function lastMatch(t: string, re: RegExp): number {
   let idx = -1;
   for (const m of t.matchAll(re)) idx = m.index ?? idx;
@@ -126,18 +128,29 @@ function isInternational(t: string): boolean {
   return /\b(?:international(?:ly)?|worldwide|overseas|outside (?:of )?(?:the )?(?:us|u\.s\.|usa|united states|uk|united kingdom|canada|eu|country)|rest of (?:the )?world|abroad|global)\b/.test(t);
 }
 
-export function extractPolicyFacts(docs: PolicyDocument[]): ExtractionResult {
+export interface PolicyExtractOptions {
+  /** The store's home country (ISO code). Lets "we also ship to the United States" read as international. */
+  country?: string;
+}
+
+export function extractPolicyFacts(docs: PolicyDocument[], opts: PolicyExtractOptions = {}): ExtractionResult {
   const facts: PolicyFact[] = [];
   for (const doc of docs) {
     const clauses = clausesOf(doc);
     for (const c of clauses) {
-      facts.push(...extractFromClause(doc, c));
+      facts.push(...extractFromClause(doc, c, opts));
     }
   }
   return consolidate(facts);
 }
 
-function extractFromClause(doc: PolicyDocument, c: Clause): PolicyFact[] {
+/** A place in the text that is outside the store's country. */
+function abroadPlace(text: string, home?: string): string | undefined {
+  if (!home) return undefined;
+  return placesIn(text).find((p) => p !== "*" && isAbroad(p, home));
+}
+
+function extractFromClause(doc: PolicyDocument, c: Clause, opts: PolicyExtractOptions = {}): PolicyFact[] {
   const t = c.text;
   const s = c.sentence.text.toLowerCase();
   const out: PolicyFact[] = [];
@@ -156,7 +169,7 @@ function extractFromClause(doc: PolicyDocument, c: Clause): PolicyFact[] {
   if (noReturnsAtAll) {
     out.push(mk({ type: "returns_accepted", accepted: false }, span(doc, c), 0.9));
   } else if (
-    /\b(?:we (?:happily |gladly )?(?:accept|offer|welcome) returns|returns are (?:accepted|welcome|free|easy)|you (?:can|may) return|(?:can|may) be returned|you (?:can|may)\b[^.]{0,40}\band return\b|eligible for (?:a )?(?:return|refund)|(?:\d+|thirty|fourteen|sixty)[- ]day return)/.test(t)
+    /\b(?:we (?:happily |gladly )?(?:accept|offer|welcome) returns|returns are (?:accepted|welcome|free|easy)|you (?:can|may) return|(?:can|may) be (?:returned|sent back|sent|brought back|exchanged)\b(?=[^.]*\b(?:back|return|within)\b)|(?:can|may) (?:come|go) back|you (?:can|may)\b[^.]{0,40}\band return\b|eligible for (?:a )?(?:return|refund)|(?:\d+|thirty|fourteen|sixty)[- ]day return)/.test(t)
   ) {
     out.push(mk({ type: "returns_accepted", accepted: true }, span(doc, c), 0.75));
   }
@@ -164,6 +177,7 @@ function extractFromClause(doc: PolicyDocument, c: Clause): PolicyFact[] {
   // ---- return window ----
   if (!noReturnsAtAll && (hasReturn || /\breturn (?:window|period|policy)\b/.test(s)) && durations.length > 0) {
     const isRefundTiming =
+      /\brefunds?\b[^.]{0,80}\bwithin\b[^.]{0,30}\b(?:of|after|from|once)\b[^.]{0,25}\b(?:the return|your return|returns?|receiv\w*|arriv\w*|we get)/.test(t) ||
       /\b(?:refunds? (?:will be |are |is )?(?:processed|issued|credited|sent|completed)|(?:receive|see|get) (?:your |the )?refund|refund (?:to )?(?:appear|post|show)|allow .{0,20} for (?:your |the )?refund|refund (?:within|in))\b/.test(t);
     const isDamageReport = DAMAGE_WORD.test(t) && /\b(?:contact|report|notify|let us know|email|reach out|tell us|inform)\b/.test(t);
     const isWindow =
@@ -193,6 +207,7 @@ function extractFromClause(doc: PolicyDocument, c: Clause): PolicyFact[] {
   const negReturn =
     new RegExp(`\\b${NEG} (?:be )?(?:eligible for )?(?:returned|refunded|exchanged|returns?|refunds?|exchanges?)\\b`).test(t) ||
     /\bnon[- ]?(?:returnable|refundable)\b/.test(t) ||
+    /\b(?:is|are) not (?:returnable|refundable)\b/.test(t) ||
     /\bnot (?:eligible|accepted) for (?:return|refund|exchange)s?\b/.test(t) ||
     /\b(?:no|we do not accept|we don't accept) returns (?:on|for|of)\b/.test(t) ||
     /\bexcluded from (?:our )?(?:returns?|refunds?)\b/.test(t) ||
@@ -262,7 +277,8 @@ function extractFromClause(doc: PolicyDocument, c: Clause): PolicyFact[] {
       /\b(?:refunds? (?:will be |are |is |may take |can take |takes? )?(?:processed|issued|credited|sent|completed|refunded|returned|applied|posted)?\s*(?:within|in|up to)|(?:receive|see|get) (?:your |the |a )?refund|refund (?:to )?(?:appear|post|show|reflect)|allow\b[^.]{0,30}\bfor (?:your |the |a )?refund|refund (?:within|in)|refunds? (?:may |can |will )?take)\b/.test(t) ||
       /\bprocess (?:your |the |a )?refund\b/.test(t) ||
       /\brefunded\b[^.]{0,60}\bwithin\b/.test(t) ||
-      /\brefunds? (?:are|will be|is) (?:made|paid|sent)\b[^.]{0,60}\bwithin\b/.test(t);
+      /\brefunds? (?:are|will be|is) (?:made|paid|sent)\b[^.]{0,60}\bwithin\b/.test(t) ||
+      /\brefunds?\b[^.]{0,60}\bwithin\b[^.]{0,30}\b(?:of|after|from|once)\b[^.]{0,25}\b(?:the return|your return|returns?|receiv\w*|arriv\w*|we get)/.test(t);
     const windowCue = /\b(?:of|from|after) (?:the )?(?:date of )?(?:delivery|purchase)\b/.test(t) && !/\breceiv(?:e|ing) (?:your |the )?return\b/.test(t);
     if (timing && !windowCue) {
       const d = durations[durations.length - 1]!;
@@ -338,14 +354,14 @@ function extractFromClause(doc: PolicyDocument, c: Clause): PolicyFact[] {
       if (proc) {
         out.push(mk({ type: "processing_time", range: rangeOf(d) }, span(doc, c), 0.8));
       } else if (transit) {
-        const intl = isInternational(ctx) || isInternational(c.text) && !/\bdomestic\b/.test(ctx);
+        const intl = isInternational(ctx) || (isInternational(c.text) && !/\bdomestic\b/.test(ctx)) || !!abroadPlace(ctx, opts.country);
         out.push(mk({ type: intl ? "international_transit" : "domestic_transit", range: rangeOf(d) }, span(doc, c), intl || /\bdomestic|within the|uk|us\b/.test(ctx) ? 0.85 : 0.7));
       }
     }
   }
 
   // ---- free shipping ----
-  if (/\bfree (?:standard |ground |uk |us |domestic )?(?:shipping|delivery|postage)\b|\bships? (?:for )?free\b|\bshipping is (?:always )?free\b|\bdelivered free\b/.test(t) && !/\breturn/.test(t)) {
+  if (/\bfree (?:standard |ground |uk |us |domestic )?(?:shipping|delivery|postage)\b|\bships? (?:for )?free\b|\b(?:shipping|delivery|postage) is (?:always )?free\b|\bdelivered free\b/.test(t) && !/\breturn/.test(t)) {
     const negFree = new RegExp(`${NEG}[^.]{0,15}free`).test(t);
     const money = findMoney(c.sentence.text).find((m) => m.index >= 0);
     const threshold = /\b(?:over|above|of|exceeding|more than|at least|from|or more)\b/.test(t) && money ? money : undefined;
@@ -361,7 +377,19 @@ function extractFromClause(doc: PolicyDocument, c: Clause): PolicyFact[] {
   }
 
   // ---- international shipping ----
-  if (/\bwe (?:ship|deliver) (?:internationally|worldwide|globally|to (?:over |more than )?\d+ countries|to most countries|around the world)\b|\binternational (?:shipping|orders|delivery) (?:is|are) available\b/.test(t)) {
+  const home = opts.country?.toUpperCase();
+  const shipTo = home ? t.match(/\bwe (?:also |now |currently |happily )?(?:ship|deliver|send orders)(?: orders)? to (?:all |most |any )?([^.;]{2,60})/) : null;
+  const notOutside = home ? t.match(new RegExp(`\\bwe ${NEG} (?:currently )?(?:ship|deliver)\\b[^.]{0,15}\\boutside (?:of )?(?:the )?([^.;]{2,40})`)) : null;
+  const shipToPlaces = shipTo?.[1] ? placesIn(shipTo[1]).filter((p) => p !== "*" && isAbroad(p, home!)) : [];
+  const outsidePlace = notOutside?.[1] ? placesIn(notOutside[1])[0] : undefined;
+  if (home && outsidePlace && outsidePlace !== home && outsidePlace !== "*") {
+    // "We do not ship outside the European Union" from a French store: abroad, but only to the EU.
+    out.push(mk({ type: "ships_internationally", allowed: true, countries: [outsidePlace] }, span(doc, c), 0.8));
+  } else if (home && outsidePlace === home) {
+    out.push(mk({ type: "ships_internationally", allowed: false }, span(doc, c), 0.85));
+  } else if (home && shipToPlaces.length > 0 && !new RegExp(`${NEG}`).test(t.slice(0, shipTo!.index ?? 0).slice(-20))) {
+    out.push(mk({ type: "ships_internationally", allowed: true, countries: [...new Set(shipToPlaces)] }, span(doc, c), 0.8));
+  } else if (/\bwe (?:ship|deliver) (?:internationally|worldwide|globally|to (?:over |more than )?\d+ countries|to most countries|around the world)\b|\binternational (?:shipping|orders|delivery) (?:is|are) available\b/.test(t)) {
     out.push(mk({ type: "ships_internationally", allowed: true }, span(doc, c), 0.85));
   } else if (
     new RegExp(`\\bwe (?:only|currently only|can only) (?:ship|deliver) (?:within|to)\\b|\\bwe ${NEG} (?:currently )?(?:ship|deliver|offer shipping) (?:internationally|outside|overseas|abroad|worldwide)\\b|\\bwe (?:currently )?(?:only )?(?:ship|deliver) (?:with)?(?:in|to) (?:the )?[a-z .]{2,30} only\\b|\\bno international (?:shipping|orders)\\b|\\binternational shipping is not (?:available|offered)\\b`).test(t)
@@ -444,6 +472,17 @@ function consolidate(facts: PolicyFact[]): ExtractionResult {
       const hasReasons = Object.keys(byReason).length > 0;
       out.push({ ...best, value: hasReasons ? { type: "refund_method", methods: [...methods], byReason } : { type: "refund_method", methods: [...methods] } });
       continue;
+    }
+    if (type === "ships_internationally") {
+      const vals = list.map((f) => f.value as Extract<FactValue, { type: "ships_internationally" }>);
+      if (vals.every((v) => v.allowed)) {
+        // Union the places; one unlimited statement ("we ship worldwide") lifts the limit.
+        const limited = vals.every((v) => v.countries && v.countries.length > 0);
+        const best = list.slice().sort((a, b) => b.confidence - a.confidence)[0]!;
+        const countries = [...new Set(vals.flatMap((v) => v.countries ?? []))];
+        out.push({ ...best, value: limited ? { type: "ships_internationally", allowed: true, countries } : { type: "ships_internationally", allowed: true } });
+        continue;
+      }
     }
     if (type === "returns_accepted") {
       // A clear "no returns" outranks a generic positive statement.

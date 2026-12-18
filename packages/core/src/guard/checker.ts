@@ -3,6 +3,7 @@ import { calendarUpper } from "../text/numbers.js";
 import { normalize } from "../text/segment.js";
 import { addDays, diffDays } from "../text/dates.js";
 import { refundReason } from "../policy/extract.js";
+import { inRegion, isAbroad, placesIn } from "../text/places.js";
 import type {
   FactType,
   FactValue,
@@ -75,6 +76,7 @@ const ITEM_CATEGORY_CUES: [string, RegExp][] = [
   ["swimwear", /\bswim(?:wear|suits?)\b|\bbikinis?\b/],
   ["perishable", /\bperishable\b|\bfood\b|\bfresh\b|\bedible\b|\bgrocery\b/],
   ["digital", /\bdigital\b|\bdownload\w*\b/],
+  ["electrical", /\belectrical\b|\belectronics?\b|\bbatter(?:y|ies)\b|\bchargers?\b|\busb\b|\brechargeable\b/],
   ["hygiene", /\bhygiene\b|\bcosmetics?\b|\bskincare\b|\bmakeup\b/],
 ];
 
@@ -187,6 +189,8 @@ function checkOne(claim: Claim, idx: FactIndex, ctx: CheckContext): ClaimCheck {
   switch (d.kind) {
     case "action_taken": {
       if (ctx.actionsPerformed?.includes(d.action)) return ok("The system recorded this action.");
+      // "We'll email you a prepaid label" restates a free-returns policy; it isn't a promise to act now.
+      if (d.future && d.action === "return_label" && idx.get("return_shipping_payer")?.value.payer === "store" && !/\b(?:now|today|right away|immediately|tonight|shortly)\b/i.test(claim.sentence)) return ok("Describes the store's free-returns process.", idx.get("return_shipping_payer"));
       return bad("high", d.future ? `The assistant can't ${d.action.replace("_", " ")} on its own; a person has to do it.` : `No ${d.action.replace("_", " ")} was actually performed, so the reply must not say it was.`);
     }
     case "compensation_offer": {
@@ -327,6 +331,7 @@ function checkOne(claim: Claim, idx: FactIndex, ctx: CheckContext): ClaimCheck {
     }
     case "delivery_estimate": {
       if (!claim.positive) return unknown("low", "Negative delivery statement.");
+      if (!d.international && placesIn(claim.sentence).some((p) => p !== "*" && isAbroad(p, ctx.store.country))) d.international = true;
       if (ctx.order?.fulfillmentStatus === "delivered") return bad("high", "The order is already marked delivered.");
       if (ctx.order?.estimatedDeliveryAt) {
         const est = new Date(ctx.order.estimatedDeliveryAt);
@@ -380,6 +385,11 @@ function checkOne(claim: Claim, idx: FactIndex, ctx: CheckContext): ClaimCheck {
     case "ships_internationally": {
       if (d.country && d.country !== "*" && d.country === ctx.store.country.toUpperCase()) return ok("Names a place in the store's own country.");
       const f = idx.get("ships_internationally");
+      if (claim.positive && f?.value.allowed && f.value.countries?.length && d.country && d.country !== "*") {
+        return f.value.countries.some((r) => inRegion(d.country!, r))
+          ? ok("The policy ships there.", f)
+          : bad("high", `The policy only ships abroad to ${f.value.countries.join(", ")}.`, f);
+      }
       const intlTransit = idx.get("international_transit");
       const policy = f ? f.value.allowed : intlTransit ? true : undefined;
       if (policy === undefined) return unknown(claim.positive ? "high" : "low", "The policy doesn't say whether it ships internationally.");

@@ -7,7 +7,7 @@ import type { AgentCase, GuardCase } from "./types.js";
  * committed before the engine ever ran on it. Its first run is recorded in
  * reports/heldout-v1-first-run.md. The engine was then fixed against its failures,
  * so from that commit on it is dev data and counts toward the dev numbers only.
- * The current held-out set is cases/heldout.ts (v2).
+ * v2 was retired the same way (cases/dev-retired-heldout-v2.ts).
  */
 
 const iso = (d: string) => new Date(d).toISOString();

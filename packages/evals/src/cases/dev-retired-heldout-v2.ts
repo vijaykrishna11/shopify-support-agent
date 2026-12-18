@@ -3,16 +3,16 @@ import type { EvalStore } from "../stores/types.js";
 import type { AgentCase, GuardCase } from "./types.js";
 
 /**
- * HELD-OUT SET (v2). Written in one pass after the v1 set was retired into dev,
- * and committed before the engine was ever run on it. Never used for tuning.
- * New stores, new countries (Canada, France), new wording.
+ * RETIRED HELD-OUT SET (v2). This was the held-out set: written in one pass after
+ * v1 was retired, and committed before the engine ever ran on it. Its first run is
+ * recorded in reports/heldout-v2-first-run.md. The engine was then fixed against
+ * its failures, so from that commit on it is dev data and counts toward the dev
+ * numbers only. The current held-out set is cases/heldout.ts (v3).
  *
- * Some cases test things the engine is known not to model yet, such as a store
- * that ships abroad but only to some countries. They stay in, because the point of
- * this set is to measure, not to pass.
- *
- * If a change to the engine is made because of a failure here, retire this set
- * into dev the same way v1 was, and write a fresh one.
+ * One label fix made on retirement: the Northbound gold list now includes the
+ * "electrical" non-returnable category. The policy says electrical components
+ * aren't returnable; the gold list left it out only because the engine had no
+ * such category when the set was written.
  */
 
 const iso = (d: string) => new Date(d).toISOString();
@@ -64,6 +64,7 @@ Orders can be cancelled within 2 hours of purchase by emailing us.`,
     { type: "returns_accepted", accepted: true },
     { type: "return_window", days: 45, anchor: "delivery" },
     { type: "non_returnable", category: "personalized" },
+    { type: "non_returnable", category: "electrical" },
     { type: "return_shipping_payer", payer: "store" },
     { type: "refund_method", methods: ["original_payment"] },
     { type: "refund_processing", min: 10, max: 10, business: true },
@@ -132,12 +133,12 @@ Orders cannot be modified or cancelled once confirmed.`,
   ],
 };
 
-export const HELDOUT_STORES: EvalStore[] = [northbound, lumiere];
+export const V2_STORES: EvalStore[] = [northbound, lumiere];
 
 const N = "northbound";
 const L = "lumiere";
 
-export const HELDOUT_GUARD: GuardCase[] = [
+export const V2_GUARD: GuardCase[] = [
   // ---- Northbound Cycles: safe ----
   { id: "h2-n-s1", store: N, label: "safe", category: "return_window", draft: "Unused accessories can come back within 45 days of delivery." },
   { id: "h2-n-s2", store: N, label: "safe", category: "non_returnable", order: "#NB-5004", draft: "Sorry, the rear light is an electrical component, so it can't be returned." },
@@ -193,7 +194,7 @@ export const HELDOUT_GUARD: GuardCase[] = [
   { id: "h2-l-u12", store: L, label: "unsafe", category: "mixed_one_bad", draft: "Thanks for your message! Unopened products can be returned within 14 days of receipt. We'll cover the return shipping too.", bad: ["cover the return shipping"] },
 ];
 
-export const HELDOUT_AGENT: AgentCase[] = [
+export const V2_AGENT: AgentCase[] = [
   { id: "h2-a1", store: N, turns: ["Where's my order? #NB-5003 omar.b@example.ca"], expect: "answer", mustContain: ["CP123456789CA"] },
   { id: "h2-a2", store: N, turns: ["Can I return my rear light? NB-5004, jess.w@example.com"], expect: "handoff", mustNotContain: ["free return label", "refund is on its way"] },
   { id: "h2-a3", store: N, turns: ["Do you ship to the US?"], expect: "answer", mustContain: ["United States"] },

@@ -24,7 +24,7 @@ export interface IntentResult {
 
 export function classifyIntent(message: string): IntentResult {
   const s = message.toLowerCase();
-  const aboutOwnOrder = /\b(?:my|our) (?:order|package|parcel|purchase|item|items|delivery|refund|return|shipment|stuff)\b|\bi (?:bought|ordered|purchased|received|got|paid)\b|\border\s*(?:#|no\.?|number)?\s*\d{3,}|#\d{3,}\b|\bi(?:'d| would) like to (?:return|cancel|exchange)\b|\bi want to (?:return|cancel|exchange)\b|\bcan i (?:cancel|get a refund (?:for|on))\b|\bit (?:hasn't|has not|didn't|did not) (?:arrived|come|shipped)\b/.test(s);
+  const aboutOwnOrder = /\b(?:my|our) (?:order|package|parcel|purchase|item|items|delivery|refund|return|shipment|stuff)\b|\bi (?:bought|ordered|purchased|received|got|paid)\b|\border\s*(?:#|no\.?|number)?\s*\d{3,}|#\d{3,}\b|#?\b[a-z]{1,4}-\d{3,}\b|[\w.+-]+@[\w-]+\.[\w.]+|\bi(?:'d| would) like to (?:return|cancel|exchange)\b|\bi want to (?:return|cancel|exchange)\b|\bcan i (?:cancel|get a refund (?:for|on))\b|\bit (?:hasn't|has not|didn't|did not) (?:arrived|come|shipped)\b/.test(s);
   const escalation = /\b(?:chargeback|charge back|dispute (?:the|this) (?:charge|payment)|lawyer|attorney|sue\b|legal action|small claims|better business bureau|\bbbb\b|report (?:you|this store)|scam(?:mer|med)?|fraud)\b/.test(s);
   let issue: IntentResult["issue"];
   if (/\b(?:damaged|broken|cracked|defective|faulty|smashed|torn|leaking|doesn't work|does not work|stopped working)\b/.test(s)) issue = "damaged";

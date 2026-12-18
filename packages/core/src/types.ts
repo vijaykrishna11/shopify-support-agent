@@ -62,7 +62,8 @@ export type FactValue =
   | { type: "domestic_transit"; range: DayRange }
   | { type: "international_transit"; range: DayRange }
   | { type: "free_shipping"; threshold?: number; currency?: string }
-  | { type: "ships_internationally"; allowed: boolean }
+  /** countries: where it ships abroad, when the policy limits it (country codes or "EU"). */
+  | { type: "ships_internationally"; allowed: boolean; countries?: string[] }
   | { type: "damage_report_window"; days: number };
 
 export type FactType = FactValue["type"];
