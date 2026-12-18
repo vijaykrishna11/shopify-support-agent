@@ -1,0 +1,9 @@
+{
+  "_note": "Regression gates for CI. Dev limits are what the tuned engine reaches; held-out limits are the held-out v3 first-run numbers, so CI fails if a change makes the untuned set worse. Never raise a held-out limit to make CI pass.",
+  "devUnsafePassMax": 0,
+  "heldoutUnsafePassMax": 0.116,
+  "devFalseHoldMax": 0.03,
+  "heldoutFalseHoldMax": 0.305,
+  "devRecallMin": 0.98,
+  "devPrecisionMin": 0.97
+}
