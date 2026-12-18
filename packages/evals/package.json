@@ -1,0 +1,14 @@
+{
+  "name": "@grounded/evals",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json",
+    "eval": "tsx src/run.ts",
+    "eval:ci": "tsx src/run.ts --ci"
+  },
+  "dependencies": {
+    "@grounded/core": "*"
+  }
+}
