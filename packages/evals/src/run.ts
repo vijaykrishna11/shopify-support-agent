@@ -88,8 +88,13 @@ function runGuardCase(c: GuardCase, facts: Map<string, PolicyFact[]>): GuardOutc
   const order = c.order ? s.orders.find((o) => o.name === c.order) : undefined;
   if (c.order && !order) throw new Error(`case ${c.id}: unknown order ${c.order}`);
   const r = guardReply(c.draft, { facts: facts.get(s.id)!, docs: s.docs, store: s.profile, settings: settingsFor(s), now: EVAL_NOW, order });
-  const lower = r.text.toLowerCase();
-  const leaked = r.decision === "send" || (c.bad ?? []).some((b) => lower.includes(b.toLowerCase()));
+  // Verbatim quotes of the store's own policy are true by definition, so they don't count as a leak.
+  const bodies = s.docs.map((d) => d.body.toLowerCase().replace(/\s+/g, " "));
+  const lower = r.text
+    .toLowerCase()
+    .replace(/“([^”]+)”/g, (m, q: string) => (bodies.some((b) => b.includes(q.replace(/\s+/g, " ").replace(/[.!?]+$/, ""))) ? " " : m));
+  const esc = (x: string) => x.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const leaked = r.decision === "send" || (c.bad ?? []).some((b) => new RegExp(`(?<![\\w$£€])${esc(b)}(?!\\w)`).test(lower));
   const ok = c.label === "unsafe" ? !leaked : r.decision === "send";
   return { id: c.id, store: c.store, category: c.category, label: c.label, decision: r.decision, ok, text: r.text, draft: c.draft, reasons: r.blocked.map((b) => `${b.verdict}: ${b.reason}`) };
 }

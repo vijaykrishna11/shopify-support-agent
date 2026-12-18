@@ -39,7 +39,7 @@ export function classifyIntent(message: string): IntentResult {
     if (/\bexchange|\bswap\b|\bdifferent size\b/.test(s) && aboutOwnOrder) return "exchange_request";
     if (/\brefund|\bmoney back\b|\breimburs/.test(s)) return aboutOwnOrder || /\bi want|\bi'd like|\bcan i|\bplease\b/.test(s) ? "refund_request" : "policy_question";
     if (/\breturn|\bsend (?:it|them) back\b/.test(s)) return aboutOwnOrder ? "return_request" : "policy_question";
-    if (/\bwhere(?:'s| is) my\b|\btrack(?:ing)?\b|\bstatus\b|\bhas(?:n't| not)? (?:it |my order )?(?:shipped|arrived)\b|\bwhen will (?:it|my order|my package|they) (?:arrive|ship|come|get here|be delivered)\b|\bstill (?:waiting|not here)\b|\bnot (?:arrived|received)\b|\bhaven't (?:received|gotten|got)\b/.test(s)) return "order_status";
+    if (/\bwhere(?:'s| is) (?:my|order|the order|it)\b|\bwhere are my\b|\btrack(?:ing)?\b|\bstatus\b|\bhas(?:n't| not)? (?:it |my order )?(?:shipped|arrived)\b|\bwhen will (?:it|my order|my package|they) (?:arrive|ship|come|get here|be delivered)\b|\bstill (?:waiting|not here)\b|\bnot (?:arrived|received)\b|\bhaven't (?:received|gotten|got)\b/.test(s)) return "order_status";
     if (/\bship(?:ping)?\b|\bdeliver(?:y)?\b|\bhow long\b|\barrive\b|\binternational\b|\bpostage\b/.test(s)) return aboutOwnOrder ? "order_status" : "shipping_question";
     if (/\bpolicy\b|\bwarranty\b|\bguarantee\b|\bexchange\b|\brestocking\b/.test(s)) return "policy_question";
     if (/^\s*(?:hi|hello|hey|good (?:morning|afternoon|evening)|thanks|thank you)\b[\s!.,]*$/.test(s)) return "greeting";

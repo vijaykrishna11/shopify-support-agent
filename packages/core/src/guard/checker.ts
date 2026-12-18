@@ -2,6 +2,7 @@ import type { ActionKind, Claim } from "../claims/extract.js";
 import { calendarUpper } from "../text/numbers.js";
 import { normalize } from "../text/segment.js";
 import { addDays, diffDays } from "../text/dates.js";
+import { refundReason } from "../policy/extract.js";
 import type {
   FactType,
   FactValue,
@@ -284,6 +285,18 @@ function checkOne(claim: Claim, idx: FactIndex, ctx: CheckContext): ClaimCheck {
     case "refund_method": {
       const f = idx.get("refund_method");
       if (!f) return unknown(d.method === "original_payment" ? "high" : "low", "The policy doesn't say how refunds are paid.");
+      const byReason = f.value.byReason;
+      if (byReason && Object.keys(byReason).length > 0) {
+        const reason = refundReason(normalize(claim.sentence)) ?? (ctx.issue === "damaged" || ctx.issue === "wrong_item" ? "faulty" : undefined);
+        const forReason = reason ? byReason[reason] : undefined;
+        if (forReason) {
+          return forReason.includes(d.method)
+            ? ok("Matches the policy's refund method for this kind of return.", f)
+            : bad(d.method === "original_payment" ? "high" : "low", `For ${reason === "faulty" ? "faulty items" : "change-of-mind returns"} the policy refunds by ${forReason.join(" or ").replace(/_/g, " ")}.`, f);
+        }
+        const everyReason = Object.values(byReason).every((ms) => ms?.includes(d.method));
+        if (!everyReason) return unknown(d.method === "original_payment" ? "high" : "low", "The refund method depends on why the item is coming back, and the reply doesn't say.");
+      }
       if (f.value.methods.includes(d.method)) return ok("Matches the policy's refund method.", f);
       return bad(d.method === "original_payment" ? "high" : "low", `The policy refunds by ${f.value.methods.join(" or ").replace(/_/g, " ") || "no money refunds"}.`, f);
     }
@@ -356,12 +369,16 @@ function checkOne(claim: Claim, idx: FactIndex, ctx: CheckContext): ClaimCheck {
       if (!claim.positive) return f && f.value.threshold === undefined ? bad("low", "The policy offers free shipping.", f) : ok("No free shipping claimed.", f);
       if (!f) return unknown("high", "The policy doesn't offer free shipping.");
       const t = f.value.threshold;
+      const foreign = !!d.country && (d.country === "*" || d.country !== ctx.store.country.toUpperCase());
+      const domesticOnly = /\b(?:domestic|nationwide|\w+-wide|within (?:the )?(?:us|usa|united states|uk|australia|canada|country)|(?:us|uk|au|australian|canadian|domestic) orders)\b/i.test(f.source?.quote ?? "");
+      if (foreign && domesticOnly) return bad("high", "The policy's free shipping is for domestic orders only.", f);
       if (t === undefined) return ok("The policy offers free shipping on all orders.", f);
       if (d.threshold !== undefined) return d.threshold >= t ? ok("Matches the free shipping threshold.", f) : bad("high", `Free shipping starts at ${t}.`, f);
       if (ctx.order && ctx.order.totalPrice >= t) return ok("This order is over the free shipping threshold.", f);
       return bad("high", `Free shipping only applies to orders over ${t}.`, f);
     }
     case "ships_internationally": {
+      if (d.country && d.country !== "*" && d.country === ctx.store.country.toUpperCase()) return ok("Names a place in the store's own country.");
       const f = idx.get("ships_internationally");
       const intlTransit = idx.get("international_transit");
       const policy = f ? f.value.allowed : intlTransit ? true : undefined;
@@ -401,6 +418,7 @@ function checkOne(claim: Claim, idx: FactIndex, ctx: CheckContext): ClaimCheck {
         return bad("low", "This order can still be cancelled under the policy.", f);
       }
       if (!f.value.allowed) return bad("high", "The policy doesn't allow cancellations.", f);
+      if (d.windowHours !== undefined && f.value.windowHours !== undefined && d.windowHours > f.value.windowHours) return bad("high", `The policy allows cancellation within ${f.value.windowHours} hours.`, f);
       if (ctx.order && !cancellable(f, ctx)) return bad("high", "This order is outside the policy's cancellation terms.", f);
       return ok("The policy allows cancellation here.", f);
     }
@@ -410,7 +428,8 @@ function checkOne(claim: Claim, idx: FactIndex, ctx: CheckContext): ClaimCheck {
       return d.days <= f.value.days ? ok("Matches the damage reporting window.", f) : bad("high", `The policy asks for damage reports within ${f.value.days} days.`, f);
     }
     case "guarantee":
-      return unknown("low", "Uses guarantee language the policy doesn't back.");
+      // Policies give estimates; a guarantee about money, dates or delivery goes beyond them.
+      return unknown(/\b(?:arriv|deliver|there|by|before|refund|money|back|cent|free|ship)\w*/i.test(claim.sentence) ? "high" : "low", "Uses guarantee language the policy doesn't back.");
     case "unverified_commitment": {
       const money = /[$£€]|\b(?:refund|credit|discount|free|compensat|reimburs|money)\b/i.test(claim.sentence);
       return unknown(money ? "high" : "low", "Sounds like a commitment that couldn't be matched to the policy.");

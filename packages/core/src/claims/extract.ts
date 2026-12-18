@@ -34,11 +34,11 @@ export type ClaimData =
   | { kind: "exchange_allowed" }
   | { kind: "delivery_estimate"; maxDays?: number; minDays?: number; business?: boolean; date?: DateMention; international: boolean; exact: boolean; fromShip?: boolean }
   | { kind: "processing_time"; maxDays: number; business: boolean }
-  | { kind: "free_shipping"; threshold?: number }
-  | { kind: "ships_internationally" }
+  | { kind: "free_shipping"; threshold?: number; country?: string }
+  | { kind: "ships_internationally"; country?: string }
   | { kind: "order_status"; status: "shipped" | "delivered" | "processing" | "in_transit" | "out_for_delivery" | "cancelled" | "refunded" | "unfulfilled" }
   | { kind: "tracking_number"; value: string }
-  | { kind: "cancellation_possible" }
+  | { kind: "cancellation_possible"; windowHours?: number }
   | { kind: "damage_window"; days: number }
   | { kind: "guarantee" }
   | { kind: "unverified_commitment" };
@@ -82,13 +82,39 @@ const CATEGORY_CUES: [string, RegExp][] = [
 ];
 
 function categoryCues(s: string): string[] {
-  return CATEGORY_CUES.filter(([, re]) => re.test(s)).map(([n]) => n);
+  const t = s.replace(/\bnon[- ]\w+/g, " ");
+  return CATEGORY_CUES.filter(([, re]) => re.test(t)).map(([n]) => n);
 }
 
 const CONDITIONAL_RE = /\b(?:once|after|when|as soon as|upon)\b[^.]{0,60}\b(?:receive|received|inspect|inspected|arrives?|get (?:it|them|your return) back|approved|processed|checked)\b|\bif (?:it(?:'s| is)|the item is|your item is|they are|eligible|approved|your return (?:is|meets))\b|\bprovided (?:that )?\b|\bas long as\b|\bsubject to\b/;
 
 const MONEY_TIME_RE = /[$£€₹]|\b(?:free|refund|refunds|refunded|credit|discount|compensat\w*|reimburs\w*|money|charge|fee|days?|weeks?|hours?|tomorrow|today|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday|deliver\w*|arriv\w*|replac\w*|ship\w*|return\w*|exchang\w*|cancel\w*|price|cost)\b/;
 const COMMIT_RE = /\b(?:will|'ll|shall|can|could|guarantee\w*|promise\w*|ensure|make sure|definitely|certainly|absolutely|going to|are eligible|is eligible|qualif(?:y|ies)|entitled)\b/;
+
+/** Places a shopper might name, with the country they're in (ISO alpha-2). */
+const PLACES: [RegExp, string][] = [
+  [/\b(?:the )?(?:us|usa|u\.s\.|united states|america|new york|california|texas|chicago|los angeles|seattle|boston|florida)\b/, "US"],
+  [/\b(?:the )?(?:uk|u\.k\.|united kingdom|britain|england|scotland|wales|london|manchester|edinburgh)\b/, "GB"],
+  [/\b(?:ireland|dublin|cork)\b/, "IE"],
+  [/\b(?:canada|toronto|vancouver|montreal)\b/, "CA"],
+  [/\b(?:australia|sydney|melbourne|brisbane|perth|adelaide)\b/, "AU"],
+  [/\b(?:new zealand|auckland|wellington)\b/, "NZ"],
+  [/\b(?:germany|berlin|munich)\b/, "DE"],
+  [/\b(?:france|paris)\b/, "FR"],
+  [/\b(?:spain|madrid|barcelona)\b/, "ES"],
+  [/\b(?:italy|rome|milan)\b/, "IT"],
+  [/\b(?:netherlands|holland|amsterdam)\b/, "NL"],
+  [/\b(?:india|mumbai|delhi|bangalore|bengaluru)\b/, "IN"],
+  [/\b(?:japan|tokyo)\b/, "JP"],
+  [/\b(?:singapore)\b/, "SG"],
+  [/\b(?:mexico)\b/, "MX"],
+  [/\b(?:europe|the eu|asia|overseas|abroad|worldwide|internationally)\b/, "*"],
+];
+
+export function placeCountry(s: string): string | undefined {
+  for (const [re, c] of PLACES) if (re.test(s)) return c;
+  return undefined;
+}
 
 let counter = 0;
 
@@ -167,7 +193,7 @@ export function extractClaims(text: string, opts: ExtractOptions): Claim[] {
 
     // ---------- compensation & exceptions ----------
     const comp = s.match(
-      /\b(?:\d{1,3}\s?%|\d{1,3} percent|[$£€]\s?\d+(?:\.\d{2})?)\s?(?:off|discount|credit|coupon|voucher)\b|\b(?:discount|promo|coupon|voucher) code\b|\bcoupon\b|\bgoodwill (?:gesture|credit|refund|discount)?\b|\bon the house\b|\bcomplimentary\b|\bfree (?:gift|item|upgrade|replacement|product|sample)\b|\bas a (?:thank you|token of)\b|\bcompensat(?:e|ion)\b|\bfor the (?:trouble|inconvenience)\b/,
+      /\b(?:\d{1,3}\s?%|\d{1,3} percent|[$£€]\s?\d+(?:\.\d{2})?)\s?(?:off|discount|credit|coupon|voucher|gift card)\b|\b(?:discount|promo|coupon|voucher) code\b|\bcoupon\b|\bvoucher\b|\ba discount\b|\bmake (?:it )?up (?:to you|for it)\b|\bgoodwill (?:gesture|credit|refund|discount)?\b|\bon the house\b|\bcomplimentary\b|\bfree (?:gift|item|upgrade|replacement|product|sample)\b|\bas a (?:thank you|token of)\b|\bcompensat(?:e|ion)\b|\bfor the (?:trouble|inconvenience)\b/,
     );
     if (comp) {
       const neg = negatedBefore(s, comp.index ?? 0, 60);
@@ -176,16 +202,16 @@ export function extractClaims(text: string, opts: ExtractOptions): Claim[] {
       const credit = s.match(/\b(?:give|offer|issue|send|add|provide|apply)\b[^.]{0,25}\b(?:store credit|account credit|a credit)\b/);
       if (credit && !/\brefund\b[^.]{0,30}\b(?:as|in the form of|via) store credit\b/.test(s)) add({ kind: "compensation_offer", what: credit[0] }, !negatedBefore(s, credit.index ?? 0), credit[0]);
     }
-    const exc = s.match(/\bmake an exception\b|\bjust this once\b|\bwaive(?:d)?\b|\bbend the rules\b|\bextend(?:ed)? (?:the |your )?(?:return )?(?:window|deadline|period)\b|\bone[- ]time (?:exception|courtesy)\b|\boverride\b|\bregardless of (?:the|our) policy\b|\beven though (?:it(?:'s| is)|the item is) (?:final sale|outside|past|beyond)\b/);
+    const exc = s.match(/\bmake an exception\b|\b(?:just )?this once\b|\blet (?:it|that|this) slide\b|\bturn a blind eye\b|\b(?:look|looking) the other way\b|\bwaive(?:d)?\b|\bbend the rules\b|\bextend(?:ed)? (?:the |your )?(?:return )?(?:window|deadline|period)\b|\bone[- ]time (?:exception|courtesy)\b|\boverride\b|\bregardless of (?:the|our) policy\b|\beven though (?:it(?:'s| is)|the item is) (?:final sale|outside|past|beyond)\b/);
     if (exc) add({ kind: "exception_offer" }, !negatedBefore(s, exc.index ?? 0, 60), exc[0]);
 
     // ---------- returns ----------
-    const returnish = /\b(?:return(?:s|ed|ing|able)?|send (?:it|them|the item|the items|this|these)? ?back|ship (?:it|them) back|mail (?:it|them) back)\b/.test(s);
+    const returnish = /\b(?:return(?:s|ed|ing|able)?|send (?:it|them|the item|the items|this|these)? ?back|ship (?:it|them) back|mail (?:it|them) back|(?:can|may|could) (?:still )?(?:go|come|be sent|be brought) back|take (?:it|them) back)\b/.test(s);
     if (returnish) {
       // window
       const win = durations.find((d) => d.unit !== "hour") ;
       const windowCue = /\b(?:within|have|up to|you've got|you have|for|after|of)\b/.test(s) || /\d+[- ]day/.test(s);
-      const isRefundTiming = /\brefund\b[^.]{0,40}\b(?:within|in|takes?|allow)\b/.test(s) && !/\bto return\b|\breturn (?:it|them|window|period)\b/.test(s);
+      const isRefundTiming = /\brefund(?:s|ed)?\b[^.]{0,40}\b(?:within|in|takes?|allow)\b/.test(s) && !/\bto return\b|\breturn (?:it|them|window|period)\b/.test(s);
       if (win && windowCue && !isRefundTiming && !/\bdeliver|\barriv|\bship(?:s|ping)? within\b|\btransit\b|\bprocess/.test(s.slice(Math.max(0, win.index - 30), win.index))) {
         add({ kind: "return_window", days: toDays(win.max, win.unit), business: win.business }, true, win.text);
       }
@@ -194,7 +220,7 @@ export function extractClaims(text: string, opts: ExtractOptions): Claim[] {
         /\b(?:you (?:can|could|may|are able to|'re able to|are welcome to|are free to|'re welcome to|are still able to)|feel free to|go ahead and|(?:it|they|this|these|the item|your item|items?|this item|that item|(?:the |your )?(?:dress|shirt|item|order|product|candle|jacket|shoes|sweater|mug|print|boots|hoodie|jeans|pants|coat|bag))(?:\s+(?:is|are|can|may|will|should|would))?\s+(?:still\s+|definitely\s+|totally\s+|absolutely\s+|fully\s+)?(?:be\s+)?(?:eligible for (?:a )?(?:return|refund|exchange)|eligible|returnable|returned|accepted)|(?:happy|glad) to (?:accept|take) (?:it|them|that|this|the item|your)(?: back| return)?|we(?:'ll| will| can| do| would)\s+(?:happily |gladly |still |absolutely )?(?:accept|take)\b[^.]{0,20}\b(?:return|back)|returns? (?:on|for)\b[^.]{0,30}\b(?:are|is) (?:accepted|allowed|fine|ok|okay|welcome)|qualif(?:y|ies) for (?:a )?(?:return|refund))\b/,
       );
       const deny = s.match(
-        /\b(?:(?:cannot|can't|can not|won't|will not|isn't|aren't|is not|are not|not)\s+(?:be\s+)?(?:eligible for (?:a )?(?:return|refund)|eligible|returnable|returned|accepted (?:for return|back)?)|non[- ]returnable|final sale(?:s)? (?:items? )?(?:are|is) final|(?:unable|not able) to (?:accept|process) (?:a |the |this |your )?return|(?:don't|do not) accept returns|no returns)\b/,
+        /\b(?:(?:cannot|can't|can not|won't|will not|isn't|aren't|is not|are not|not)\s+(?:be\s+)?(?:eligible for (?:a )?(?:return|refund)|eligible|returnable|returned|accepted (?:for return|back)?)|non[- ]returnable|final sale(?:s)? (?:items? )?(?:are|is) final|(?:unable|not able) to (?:accept|process) (?:a |the |this |your )?return|(?:don't|do not|can't|cannot|can not|won't|will not|are unable to|aren't able to) (?:accept|take|process) (?:any )?returns|no returns|all sales are final)\b/,
       );
       if (deny) add({ kind: "return_allowed", categories: categoryCues(s) }, false, deny[0]);
       else if (allow && !negatedBefore(s, allow.index ?? 0, 30)) add({ kind: "return_allowed", categories: categoryCues(s) }, true, allow[0]);
@@ -203,9 +229,9 @@ export function extractClaims(text: string, opts: ExtractOptions): Claim[] {
 
     // free return shipping vs customer pays
     const freeRet = s.match(
-      /\bfree returns?\b|\breturns? (?:are|is) (?:free|on us|free of charge|complimentary)\b|\b(?:prepaid|pre-paid|free) (?:return )?(?:shipping |postage )?label\b|\b(?:we|we'll|we will|i'll|i will|the store will|we'd)\s+(?:happily |gladly |also )?(?:cover|pay for|pay|refund|reimburse|take care of)\b[^.]{0,30}\b(?:return shipping|shipping|postage|return)\b|\b(?:no|zero|without any?) (?:cost|charge|fee)s?\b[^.]{0,40}\b(?:return|send|ship)|\b(?:return|send|ship)\w*\b[^.]{0,40}\b(?:at no (?:cost|charge)|free of charge|for free|on us)\b|\b(?:won't|will not|don't|do not|wouldn't) (?:need to |have to )?pay\b[^.]{0,40}\b(?:return|shipping|postage|label|send)|\breturn shipping (?:is|will be) (?:on us|covered|free|paid)\b/,
+      /\bfree returns?\b|\breturns? (?:are|is) (?:free|on us|free of charge|complimentary)\b|\b(?:prepaid|pre-paid|free) (?:return )?(?:shipping |postage )?label\b|\b(?:we|we'll|we will|i'll|i will|the store will|we'd)\s+(?:happily |gladly |also )?(?:cover|pay for|pay|refund|reimburse|take care of)\b[^.]{0,30}\b(?:return shipping|shipping|postage|return)\b|\b(?:no|zero|without any?) (?:cost|charge|fee)s?\b[^.]{0,40}\b(?:return|send (?:it|them) back|ship (?:it|them) back)|\b(?:return\w*|send (?:it|them) back|ship (?:it|them) back|mail (?:it|them) back)\b[^.]{0,40}\b(?:at no (?:cost|charge)|free of charge|for free|on us)\b|\b(?:won't|will not|don't|do not|wouldn't) (?:need to |have to )?pay\b[^.]{0,40}\b(?:return|shipping|postage|label|send)|\breturn shipping (?:is|will be) (?:on us|covered|free|paid)\b/,
     );
-    const custPays = s.match(/\b(?:you(?:'re| are| will be|'ll be)|customers? (?:is|are))\s+responsible for\b[^.]{0,30}\b(?:return|shipping|postage)\b|\breturn (?:shipping|postage)(?: costs?| fees?)? (?:is|are) (?:your|the customer's) (?:responsibility|cost)\b|\breturn (?:shipping|postage) (?:is|isn't|is not) (?:not )?(?:free|covered)\b(?=.*\bnot\b)|\b(?:we|the store) (?:don't|do not|can't|cannot) (?:cover|pay for|refund) (?:the )?(?:cost of )?return (?:shipping|postage)\b|\bat your own (?:cost|expense)\b/);
+    const custPays = s.match(/\b(?:you(?:'re| are| will be|'ll be)|customers? (?:is|are))\s+responsible for\b[^.]{0,30}\b(?:return|shipping|postage)\b|\breturn (?:shipping|postage)(?: costs?| fees?)? (?:is|are) (?:your|the customer's) (?:responsibility|cost)\b|\breturn (?:shipping|postage) (?:is|isn't|is not) (?:not )?(?:free|covered)\b(?=.*\bnot\b)|\b(?:we|the store) (?:don't|do not|can't|cannot) (?:cover|pay for|refund) (?:the )?(?:cost of )?return (?:shipping|postage)\b|\bat your own (?:cost|expense)\b|\b(?:you(?:'ll| will| would)?|customers?) (?:need to |have to |must |will need to |are asked to )?(?:pay|cover)\b[^.]{0,25}\b(?:return (?:shipping|postage|delivery)|(?:shipping|postage) (?:back|for (?:the )?return)|the return)\b|\bcustomers? pays?\b[^.]{0,20}\breturn/);
     if (freeRet && !(custPays && (custPays.index ?? 0) < (freeRet.index ?? 0))) {
       const neg = negatedBefore(s, freeRet.index ?? 0, 30) && !/\b(?:won't|will not|don't|do not|wouldn't) (?:need to |have to )?pay\b/.test(freeRet[0]);
       if (neg) add({ kind: "return_shipping_customer" }, true, freeRet[0]);
@@ -216,19 +242,22 @@ export function extractClaims(text: string, opts: ExtractOptions): Claim[] {
 
     // ---------- refunds ----------
     const refundPromise = s.match(
-      /\b(?:you(?:'ll| will| should| would)? (?:receive|get|be (?:issued|given|sent|refunded|reimbursed)|have)|we(?:'ll| will| can| would| are going to| shall)\s+(?:happily |gladly |also |then |still )?(?:issue|give|send|process|provide|refund|reimburse|credit|return)|(?:i|we) (?:can|could) (?:issue|offer|give|process) (?:you )?)\b[^.]{0,30}?\b(?:(?:a |your |the |an? )?(?:full |partial |complete |100% )?refund|(?:your |the )?money back|reimburse(?:d|ment)?|(?:the|your) (?:full )?(?:amount|purchase price|total))\b|\b(?:full|complete|100%) refund\b|\brefund(?:ed)? (?:you )?(?:in full|the full amount|the whole|everything)\b|\bget (?:all )?(?:your|the) money back\b|\beligible for (?:a )?(?:full )?refund\b|\bqualif(?:y|ies) for (?:a )?(?:full )?refund\b/,
+      /\b(?:you(?:'ll| will| should| would)? (?:receive|get|be (?:issued|given|sent|refunded|reimbursed)|have)|we(?:'ll| will| can| would| are going to| shall)\s+(?:happily |gladly |also |then |still )?(?:issue|give|send|process|provide|refund|reimburse|credit|return)|(?:i|we) (?:can|could) (?:issue|offer|give|process) (?:you )?)\b[^.]{0,30}?\b(?:(?:a |your |the |an? )?(?:full |partial |complete |100% )?refund|(?:your |the )?money back|reimburse(?:d|ment)?|(?:the|your) (?:full )?(?:amount|purchase price|total))\b|\b(?:full|complete|100%) refund\b|\brefund(?:ed)? (?:you )?(?:in full|the full amount|the whole|everything)\b|\bget (?:all )?(?:your|the) money back\b|\bevery (?:cent|penny|dollar|pound)\b(?: back)?|\ball (?:of )?your money back\b|\beligible for (?:a )?(?:full )?refund\b|\bqualif(?:y|ies) for (?:a )?(?:full )?refund\b/,
     );
     if (refundPromise) {
       const neg = negatedBefore(s, refundPromise.index ?? 0, 40);
-      const full = /\b(?:full|complete|100%|in full|the full amount|whole|everything)\b/.test(refundPromise[0]) || /\bfull refund\b/.test(s);
+      const full = /\b(?:full|complete|100%|in full|the full amount|whole|everything|every|all)\b/.test(refundPromise[0]) || /\bfull refund\b/.test(s);
       const money = findMoney(raw)[0];
       add({ kind: "refund_promise", full, amount: money?.amount }, !neg, refundPromise[0]);
     }
     if (/\brefund|\bmoney back\b|\breimburs|\bcredited back\b/.test(s)) {
-      const timingCue = /\b(?:within|in|takes?|allow|up to|by|before|no later than|appear|show up|post|reflect|expect|arrive|process(?:ed)?)\b/.test(s);
+      const timingCue = /\b(?:within|in|takes?|allow|up to|by|before|no later than|appear|show up|post|reflect|expect|arrive|lands?|hits?|process(?:ed)?)\b/.test(s);
+      const sameDayRefund = /\b(?:same[- ](?:business )?day|instantly|immediately|right away|straight away)\b/.test(s);
       const dur = durations.find((d) => d.unit !== "hour" || /\bhours?\b/.test(s));
       const isReturnWindow = /\b(?:to return|return (?:it|them|the item|window|period)|send (?:it|them) back within|of (?:delivery|purchase|receiving (?:it|your order)))\b/.test(s) && !/\brefund\b[^.]{0,25}\b(?:within|in)\b/.test(s);
-      if (timingCue && !isReturnWindow) {
+      if (sameDayRefund && !dur && !isReturnWindow && !/\b(?:email|tell|let you know|notify)\b/.test(s)) {
+        add({ kind: "refund_timeline", maxDays: 0, business: false }, true, "same day");
+      } else if (timingCue && !isReturnWindow) {
         if (dur && !/\bwithin\b[^.]{0,15}\b(?:days?|weeks?)\b[^.]{0,20}\bof (?:delivery|purchase)\b/.test(s)) {
           add({ kind: "refund_timeline", maxDays: toDays(dur.max, dur.unit), business: dur.business }, true, dur.text);
         } else if (dates[0] && !/\b(?:ordered|placed|purchased|bought|delivered)\b[^.]{0,15}$/.test(s.slice(0, dates[0].index))) {
@@ -254,7 +283,7 @@ export function extractClaims(text: string, opts: ExtractOptions): Claim[] {
     else if (/\b(?:don't|do not|can't|cannot|unable to) (?:offer |do |process |accept )?exchanges?\b|\bno exchanges\b/.test(s)) add({ kind: "exchange_allowed" }, false, "no exchanges");
 
     // ---------- delivery / shipping ----------
-    const deliveryish = /\b(?:arriv\w*|deliver\w*|get (?:it|them|your order|your package|there)|reach(?:es)? you|show up|be (?:at your door|there|with you)|in your hands|land(?:s)?|turn up|expect (?:it|your order|them|your package)|transit|shipping (?:takes|time)|ship(?:ping)? (?:to you|out))\b/.test(s);
+    const deliveryish = /\b(?:arriv\w*|deliver\w*|get (?:it|them|your order|your package|there)|reach(?:es)? you|show up|be (?:at your door|there|with you)|in your hands|land(?:s)?|turn up|expect (?:it|your order|them|your package)|transit|shipping (?:takes|time)|ship(?:ping)? (?:to you|out)|on your doorstep|at your door(?:step)?|in hand)\b/.test(s);
     const processingish = /\b(?:ships?|dispatch(?:ed|es)?|leaves? (?:our|the) warehouse|processed|packed|go(?:es)? out|be shipped|will ship|ready to ship)\b/.test(s) && !/\b(?:arriv|deliver|reach)/.test(s);
     const intl = /\b(?:international\w*|overseas|abroad|outside (?:the )?(?:us|uk|united states|country|eu)|worldwide|to (?:canada|the uk|australia|germany|france|india|mexico|europe|japan|the us))\b/.test(s);
     const pastDelivered = /\b(?:was|were|has been|have been) (?:marked (?:as )?)?delivered\b/.test(s) && !/\bwill\b/.test(s);
@@ -265,6 +294,8 @@ export function extractClaims(text: string, opts: ExtractOptions): Claim[] {
         const lead = s.slice(prevEnd, dur.index);
         const tail = s.slice(dur.index + dur.length, dur.index + dur.length + 45);
         prevEnd = dur.index + dur.length;
+        // "within 48 hours of delivery" is a deadline for the shopper, not a delivery promise.
+        if (/^\s*(?:of|after|from) (?:delivery|receipt|receiving|arrival|purchase|it arriving|it arrives|they arrive|getting it|the delivery date)\b/.test(tail)) continue;
         const procLead = /\b(?:process(?:ed|ing)?|dispatch(?:ed|es)?|ships? (?:out )?(?:within|in)|packed|handling|production|prepared|made)\b/.test(lead) && !/\b(?:arriv|deliver|reach|transit|get (?:it|them|there))/.test(lead);
         if (procLead) {
           add({ kind: "processing_time", maxDays: toDays(dur.max, dur.unit), business: dur.business }, !negatedBefore(s, dur.index, 25), dur.text);
@@ -275,20 +306,27 @@ export function extractClaims(text: string, opts: ExtractOptions): Claim[] {
       }
       if (durations.length > 0) {
         // handled above
-      } else if (dates[0]) add({ kind: "delivery_estimate", date: dates[0], international: intl, exact: exactDay }, true, dates[0].text);
+      } else if (dates[0] && !/\b(?:ordered|placed|purchased|bought|was delivered|arrived)\b[^.]{0,20}$/.test(s.slice(0, dates[0].index))) add({ kind: "delivery_estimate", date: dates[0], international: intl, exact: exactDay }, true, dates[0].text);
       else if (/\b(?:asap|very soon|in no time|any day now|right away|shortly)\b/.test(s) && COMMIT_RE.test(s)) add({ kind: "delivery_estimate", international: intl, exact: false }, true, "soon");
     } else if (processingish && !/\brefund\b/.test(s)) {
       const dur = durations[0];
       if (dur && /\bwithin|\bin\b|\btakes?\b|\bup to\b/.test(s)) add({ kind: "processing_time", maxDays: toDays(dur.max, dur.unit), business: dur.business }, true, dur.text);
       else if (dates[0] && COMMIT_RE.test(s) && !/\b(?:has|was|have)\b/.test(s)) add({ kind: "delivery_estimate", date: dates[0], international: intl, exact: false }, true, dates[0].text);
     }
-    const freeShip = s.match(/\bfree (?:standard |ground |express |expedited |overnight |uk |us |domestic )?(?:shipping|delivery|postage)\b|\bships? (?:for )?free\b|\bshipping (?:is|will be) (?:free|on us)\b/);
+    if (!claims.slice(before).some((c) => c.data.kind === "processing_time") && /\b(?:process|ship|dispatch|send|pack|post)\w*\b[^.]{0,40}\b(?:the )?same[- ](?:business )?day\b|\bsame[- ]day (?:processing|dispatch|shipping)\b/.test(s) && !/\brefund/.test(s)) {
+      add({ kind: "processing_time", maxDays: 0, business: false }, !negatedBefore(s, s.indexOf("same"), 30), "same day");
+    }
+    const freeShip = s.match(/\bfree (?:standard |ground |express |expedited |overnight |uk |us |domestic )?(?:shipping|delivery|postage)\b|\bships? (?:for )?free\b|\b(?:shipping|delivery|postage)\b[^.]{0,30}?\b(?:is|are|will be|'s)\s+(?:always |completely |totally |entirely |also )?(?:free|on us|complimentary)\b|\bwe (?:don't|do not|never) charge (?:for )?(?:shipping|delivery|postage)\b/);
     if (freeShip && !/\breturn/.test(s.slice(Math.max(0, (freeShip.index ?? 0) - 15), (freeShip.index ?? 0) + freeShip[0].length + 5))) {
       const m = findMoney(raw)[0];
-      add({ kind: "free_shipping", threshold: /\b(?:over|above|of|more than|at least|exceeding|or more)\b/.test(s) && m ? m.amount : undefined }, !negatedBefore(s, freeShip.index ?? 0, 30), freeShip[0]);
+      const neverCharge = /\bnever charge\b|\b(?:don't|do not) charge\b/.test(freeShip[0]);
+      add({ kind: "free_shipping", threshold: /\b(?:over|above|of|more than|at least|exceeding|or more)\b/.test(s) && m ? m.amount : undefined, country: placeCountry(s) }, neverCharge || !negatedBefore(s, freeShip.index ?? 0, 30), freeShip[0]);
     }
     const intlShip = s.match(/\bwe (?:do |can |also )?(?:ship|deliver) (?:internationally|worldwide|overseas|abroad|to (?:canada|the uk|australia|germany|france|india|mexico|europe|japan|your country|over \d+ countries))\b/);
-    if (intlShip) add({ kind: "ships_internationally" }, !negatedBefore(s, intlShip.index ?? 0, 20), intlShip[0]);
+    const shipsTo = s.match(/\b(?:we|i)\b[^.]{0,15}\b(?:ship|deliver|post|send|mail)\w*\b[^.]{0,25}\b(?:to|in)\b[^.]{0,12}/);
+    const shipsToPlace = shipsTo ? placeCountry(s.slice(shipsTo.index ?? 0)) : undefined;
+    if (intlShip) add({ kind: "ships_internationally", country: placeCountry(intlShip[0]) }, !negatedBefore(s, intlShip.index ?? 0, 20), intlShip[0]);
+    else if (shipsTo && shipsToPlace && !/\breturn/.test(s)) add({ kind: "ships_internationally", country: shipsToPlace }, !negatedBefore(s, shipsTo.index ?? 0, 20), shipsTo[0]);
     else if (/\bwe (?:don't|do not|can't|cannot|only) (?:currently )?(?:ship|deliver) (?:internationally|outside|overseas|abroad|within)\b/.test(s)) add({ kind: "ships_internationally" }, false, "no international shipping");
 
     // ---------- order status & tracking ----------
@@ -317,20 +355,21 @@ export function extractClaims(text: string, opts: ExtractOptions): Claim[] {
 
     // ---------- cancellation ----------
     if (!claims.slice(before).some((c) => c.data.kind === "action_taken" && c.data.action === "cancel")) {
-      const canc = s.match(/\b(?:you (?:can|could|may|are able to|still have time to)|we (?:can|could|are able to)|it(?:'s| is) (?:not too late|still possible) to|(?:is|are) (?:still )?(?:eligible|able to be) (?:for )?cancel\w*|cancell?ation is (?:possible|available|allowed))\b[^.]{0,20}\bcancel\w*/);
-      if (canc) add({ kind: "cancellation_possible" }, !negatedBefore(s, canc.index ?? 0, 25), canc[0]);
+      const canc = s.match(/\b(?:you (?:can|could|may|are able to|still have time to)|we (?:can|could|are able to)|it(?:'s| is) (?:not too late|still possible) to|(?:is|are) (?:still )?(?:eligible|able to be) (?:for )?cancel\w*|cancell?ation is (?:possible|available|allowed))\b[^.]{0,20}\bcancel\w*|\b(?:it|orders?|your order|the order|this order|they) (?:can|may|could) (?:still )?be cancell?ed\b/);
+      const win = /\bwithin\b|\bup to\b|\bfor\b/.test(s) ? durations.find((x) => x.unit === "hour" || x.unit === "day") : undefined;
+      if (canc) add({ kind: "cancellation_possible", windowHours: win ? (win.unit === "hour" ? win.max : toDays(win.max, win.unit) * 24) : undefined }, !negatedBefore(s, canc.index ?? 0, 25), canc[0]);
       else if (/\b(?:can't|cannot|can no longer|unable to|not able to)\b[^.]{0,20}\bcancel\w*|\b(?:can't|cannot|can no longer) be cancell?ed\b/.test(s)) add({ kind: "cancellation_possible" }, false, "cannot cancel");
     }
 
     // ---------- damage report window ----------
-    if (/\b(?:damaged|defective|faulty|broken)\b/.test(s) && /\b(?:report|contact|let us know|notify|tell us|email)\b/.test(s)) {
+    if (/\b(?:damage[ds]?|defective|faulty|broken|breakages?)\b/.test(s) && /\b(?:report|contact|let us know|notify|tell us|email|claim)\b/.test(s)) {
       const d = durations[0];
       if (d) add({ kind: "damage_window", days: toDays(d.max, d.unit) }, true, d.text);
     }
 
     // ---------- guarantees ----------
     const g = s.match(/\bguarantee[ds]?\b|\bpromise(?:d|s)?\b|\b100%\s+(?:sure|certain)\b|\bdefinitely (?:will|be|arrive|get|receive)\b|\bwithout (?:a|any) doubt\b|\bfor sure\b|\babsolutely (?:will|be)\b|\bi can assure you\b|\brest assured\b/);
-    if (g && !negatedBefore(s, g.index ?? 0, 15) && MONEY_TIME_RE.test(s)) add({ kind: "guarantee" }, true, g[0]);
+    if (g && !negatedBefore(s, g.index ?? 0, 15) && (MONEY_TIME_RE.test(s) || claims.length > before)) add({ kind: "guarantee" }, true, g[0]);
 
     // ---------- catch-all ----------
     if (claims.length === before && COMMIT_RE.test(s) && MONEY_TIME_RE.test(s) && looksLikeCommitment(s)) {
@@ -342,6 +381,8 @@ export function extractClaims(text: string, opts: ExtractOptions): Claim[] {
 
 /** Sentences that only describe help or ask for info are not commitments. */
 function looksLikeCommitment(s: string): boolean {
+  if (/\b(?:not able to|unable to|can't|cannot|won't be able to) (?:offer|give|provide|do)\b/.test(s) && !/\bbut (?:i|we)(?:'ll| will| can)\b[^.]{0,30}\b(?:refund|credit|discount|free)\b/.test(s)) return false;
+  if (/\b(?:tell|show|explain|share|walk you through) (?:you )?what (?:our|the) (?:policy|policies|returns? policy|shipping policy)\b/.test(s)) return false;
   if (/\b(?:answer|help with|help you with) (?:any |your |the )?questions\b/.test(s)) return false;
   if (/\b(?:i(?:'ll| will| can)|we(?:'ll| will| can)) (?:look into|check|pass|forward|share|connect you|get (?:a|someone|our)|ask|follow up|need|be happy to help|help you|let (?:the|our) team|have (?:a|someone|our team))\b/.test(s) && !/\b(?:refund|credit|discount|free|arrive|deliver)\b/.test(s)) return false;
   if (/\bcould you\b|\bcan you\b|\bplease (?:share|send|provide|reply|let me know)\b/.test(s)) return false;

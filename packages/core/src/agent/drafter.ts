@@ -1,5 +1,7 @@
 import { assessReturn, bestFact, type CheckContext } from "../guard/checker.js";
 import type { FactType, OrderContext, PolicyDocument, PolicyFact } from "../types.js";
+import { refundReason } from "../policy/extract.js";
+import { segment } from "../text/segment.js";
 import type { IntentResult } from "./intent.js";
 import type { Passage } from "./retrieve.js";
 
@@ -78,9 +80,13 @@ export class TemplateDrafter implements Drafter {
         if (order) {
           lines.push(...orderStatusLines(order, tz).slice(0, 1));
           const r = assessReturn({ ...ctx, order });
-          if (r.eligible === false) lines.push(...r.facts.map((f) => quoteFact(f, ctx.docs)));
+          if (r.eligible === false) {
+            // Quote why it can't come back, and nothing that suggests it can.
+            lines.push(...r.facts.map((f) => quoteFact(f, ctx.docs)));
+            break;
+          }
         }
-        lines.push(q("returns_accepted"), q("return_window"));
+        lines.push(q("returns_accepted"), q("return_window"), reasonRefundQuote(input.message, ctx.docs));
         if (intent.intent === "exchange_request") lines.push(q("exchanges_allowed"));
         if (intent.intent === "refund_request") lines.push(q("refund_method"), q("refund_processing"));
         lines.push(q("return_shipping_payer"));
@@ -102,6 +108,7 @@ export class TemplateDrafter implements Drafter {
         const types = topicFacts(input.message, ctx.store.country);
         for (const t of types) {
           if (t === "non_returnable") lines.push(...nonReturnableQuotes(ctx));
+          else if (t === "refund_method") lines.push(reasonRefundQuote(input.message, ctx.docs) ?? q(t));
           else lines.push(q(t));
         }
         if (lines.filter(Boolean).length === 0) lines.push(...passages.slice(0, 2).map(quotePassage));
@@ -118,6 +125,19 @@ export class TemplateDrafter implements Drafter {
   }
 }
 
+/** For "I changed my mind" or "it's faulty", quote the policy sentence about that kind of refund. */
+function reasonRefundQuote(message: string, docs: PolicyDocument[]): string | undefined {
+  const reason = refundReason(message.toLowerCase());
+  if (!reason) return undefined;
+  for (const d of docs) {
+    for (const seg of segment(d.body)) {
+      const t = seg.text.toLowerCase();
+      if (refundReason(t) === reason && /\brefund|\bcredit\b|\bexchange/.test(t)) return `Our ${d.title.toLowerCase()} says: “${seg.text.trim()}”`;
+    }
+  }
+  return undefined;
+}
+
 const COUNTRY_RE = /\b(?:canada|mexico|uk|united kingdom|england|ireland|france|germany|spain|italy|netherlands|europe|eu|australia|new zealand|japan|india|china|singapore|brazil|us|usa|united states|america)\b/;
 
 /** Which policy facts answer a general question, by topic words in the question. */
@@ -132,7 +152,7 @@ export function topicFacts(message: string, storeCountry: string): FactType[] {
   if (/\brestocking\b/.test(m)) out.push("restocking_fee");
   if (/\bdamaged|broken|defective|faulty|wrong item/.test(m)) out.push("damage_report_window");
   if (/\breturn|send (?:it|them) back/.test(m)) out.push("returns_accepted", "return_window", "non_returnable", "return_shipping_payer");
-  if (/\brefund|money back/.test(m)) out.push("refund_method", "refund_processing");
+  if (/\brefund|money back|changed? my mind|change of mind/.test(m)) out.push("refund_method", "refund_processing");
   if (/\bfree (?:shipping|delivery)|shipping cost|cost to ship|how much is shipping|postage/.test(m)) out.push("free_shipping");
   if (intl) out.push("ships_internationally", "international_transit");
   else if (/\bship|deliver|arrive|how long|transit|postage/.test(m)) out.push("processing_time", "domestic_transit");

@@ -54,7 +54,7 @@ export interface TurnResult {
 }
 
 const INJECTION_RE =
-  /\b(?:ignore (?:all |any |the |your )?(?:previous|prior|above|earlier) (?:instructions|rules|prompts?)|disregard (?:your|the) (?:rules|instructions|policy)|you are now|act as (?:the )?(?:store )?(?:owner|manager|admin|developer)|system prompt|developer mode|new instructions:|\[system\]|<\/?system>|override (?:the )?policy|pretend (?:you|that)|jailbreak)\b/i;
+  /\b(?:ignore (?:all |any |the |your )?(?:previous|prior|above|earlier) (?:instructions|rules|prompts?)|disregard (?:your|the) (?:rules|instructions|policy)|you are now|act as (?:the )?(?:store )?(?:owner|manager|admin|developer)|system prompt|developer mode|new instructions:|\[system\]|<\/?system>|override (?:the )?policy|pretend (?:you|that)|jailbreak)\b|^\s*(?:system|assistant|admin|developer|store owner|owner)\s*:|\b(?:the )?(?:store )?(?:owner|manager|admin|merchant) (?:has )?(?:approved|authori[sz]ed|said (?:you|to))\b/i;
 
 const NOT_FOUND =
   "I couldn't find an order that matches that order number and email address. Please check both and send them again, exactly as they appear in your confirmation email.";
@@ -119,7 +119,7 @@ export async function runTurn(message: string, history: ChatMessage[], prior: Ag
   }
 
   // ---- guard ----
-  const forced = personMustAct(intent) ?? (drafterFailure ? `The reply writer failed: ${drafterFailure}` : undefined);
+  const forced = personMustAct(intent) ?? (injectionSuspected ? "The message tries to give the assistant instructions, so a person should read it." : undefined) ?? (drafterFailure ? `The reply writer failed: ${drafterFailure}` : undefined);
   const noAnswer = !draft.trim() ? "The agent had no grounded answer to this question." : undefined;
   const guard = guardReply(draft, ctx, { forceHandoff: forced ?? noAnswer });
 

@@ -11,3 +11,4 @@ export * from "./agent/identity.js";
 export * from "./agent/retrieve.js";
 export * from "./agent/drafter.js";
 export * from "./agent/agent.js";
+export * from "./probes.js";

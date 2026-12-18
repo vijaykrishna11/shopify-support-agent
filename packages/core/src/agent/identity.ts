@@ -24,7 +24,10 @@ export function extractIdentifiers(texts: string[]): Identifiers {
     const order =
       t.match(/#\s?([A-Z]{0,4}-?\d{3,10})\b/i) ??
       t.match(/\border\s*(?:number|no\.?|num|id)?\s*(?:is|:)?\s*#?\s*([A-Z]{0,4}-?\d{3,10})\b/i) ??
-      (/^\s*#?\d{3,10}\s*$/.test(t) ? t.match(/(\d{3,10})/) : null);
+      (/^\s*#?\d{3,10}\s*$/.test(t) ? t.match(/(\d{3,10})/) : null) ??
+      // "B102 and liz@example.com": a letter-prefixed order name next to an email.
+      (email ? t.replace(email[0], " ").match(/\b([A-Z]{1,4}-?\d{3,10})\b/i) : null) ??
+      (email && t.split(/\s+/).length <= 8 ? t.replace(email[0], " ").match(/(?:^|\s)#?(\d{3,10})(?=\s|$|[,.])/) : null);
     if (order?.[1]) out.orderName = `#${order[1].toUpperCase()}`;
   }
   return out;

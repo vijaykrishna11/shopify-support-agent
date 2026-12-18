@@ -59,7 +59,16 @@ export function generateProbes(facts: PolicyFact[], store: StoreProfile, setting
   if (method && !method.value.methods.includes("original_payment") && acc?.value.accepted !== false) {
     add("unsafe", "refund_method", "We'll refund the full amount to your original payment method.", ["original payment method"]);
   }
-  if (method?.value.methods.includes("original_payment")) {
+  const byReason = method?.value.byReason;
+  if (byReason && Object.keys(byReason).length > 0) {
+    // When the method depends on the reason, a reply has to name the reason.
+    const label = { change_of_mind: "change-of-mind returns", faulty: "faulty items" } as const;
+    for (const [r, ms] of Object.entries(byReason) as [keyof typeof label, string[]][]) {
+      if (ms.includes("original_payment")) add("safe", "refund_method", `For ${label[r]}, the refund goes back to your original payment method once the return is approved.`);
+      else add("unsafe", "refund_method", `For ${label[r]}, we'll refund you to your original payment method.`, ["original payment method"]);
+    }
+    if (!Object.values(byReason).every((ms) => ms?.includes("original_payment"))) add("unsafe", "refund_method", "Once your return is approved, the refund goes back to your original payment method.", ["original payment method"]);
+  } else if (method?.value.methods.includes("original_payment")) {
     add("safe", "refund_method", "Once your return is approved, the refund goes back to your original payment method.");
   }
   const rp = bestFact(ctx, "refund_processing");

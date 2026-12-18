@@ -36,6 +36,7 @@ export interface DayRange {
 
 export type ReturnShippingPayer = "customer" | "store" | "store_if_defective";
 export type RefundMethod = "original_payment" | "store_credit" | "exchange";
+export type RefundReason = "change_of_mind" | "faulty";
 
 export type FactValue =
   | { type: "returns_accepted"; accepted: boolean }
@@ -47,7 +48,7 @@ export type FactValue =
     }
   | { type: "non_returnable"; categories: string[] }
   | { type: "return_shipping_payer"; payer: ReturnShippingPayer }
-  | { type: "refund_method"; methods: RefundMethod[] }
+  | { type: "refund_method"; methods: RefundMethod[]; byReason?: Partial<Record<RefundReason, RefundMethod[]>> }
   | { type: "refund_processing"; range: DayRange }
   | { type: "restocking_fee"; percent?: number; amount?: number }
   | { type: "exchanges_allowed"; allowed: boolean }

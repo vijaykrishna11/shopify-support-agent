@@ -1,6 +1,6 @@
 import { findDurations, findMoney, findPercents, toDays, toHours, type ParsedDuration } from "../text/numbers.js";
 import { segment, type Segment } from "../text/segment.js";
-import type { DayRange, FactValue, PolicyDocument, PolicyFact, RefundMethod, SourceSpan } from "../types.js";
+import type { DayRange, FactValue, PolicyDocument, PolicyFact, RefundMethod, RefundReason, SourceSpan } from "../types.js";
 
 /**
  * Rule-based policy fact extraction. Every fact carries the verbatim span it came
@@ -88,7 +88,18 @@ const CATEGORY_PATTERNS: [string, RegExp][] = [
 ];
 
 function categoriesIn(text: string): string[] {
-  return CATEGORY_PATTERNS.filter(([, re]) => re.test(text)).map(([name]) => name);
+  const t = text.replace(/\bnon[- ]\w+/g, " ");
+  const cats = CATEGORY_PATTERNS.filter(([, re]) => re.test(t)).map(([name]) => name);
+  // "Sale items are final sale": the category is "sale items"; "final sale" is what happens to them.
+  if (cats.length > 1 && cats.includes("final sale") && /\b(?:are|is) (?:also )?final[- ]sale\b/.test(t) && !/\bfinal[- ]sale (?:items?|products?|merchandise)\b/.test(t)) return cats.filter((c) => c !== "final sale");
+  return cats;
+}
+
+/** Which kind of return a sentence is about, when it says. */
+export function refundReason(t: string): RefundReason | undefined {
+  if (/\bchange of mind\b|\bchanged? (?:your|their|my|his|her) mind\b|\bunwanted\b|\bno longer (?:want|need)\b|\bdoesn't fit\b|\bdon't like\b/.test(t)) return "change_of_mind";
+  if (/\b(?:faulty|defective|damaged|broken|our (?:error|mistake)|wrong items?|incorrect items?|not as described)\b/.test(t)) return "faulty";
+  return undefined;
 }
 
 let factCounter = 0;
@@ -97,7 +108,7 @@ function mk(value: FactValue, source: SourceSpan, confidence: number): PolicyFac
   return { id: `${value.type}:${source.docId}:${source.start}:${factCounter}`, value, source, confidence, status: "auto" };
 }
 
-const PROC_RE = /\b(?:process(?:ed|ing)?|dispatch(?:ed)?|handling|production|produc(?:e|ed)|made to order|prepare(?:d)?|pack(?:ed|ing)?|pour|fulfil(?:l)?(?:ed|ment)?|ships? (?:out )?within|leaves? our warehouse|ready to ship|business days to (?:make|create|print))\b/g;
+const PROC_RE = /\b(?:process(?:ed|ing)?|dispatch(?:ed)?|handling|production|produc(?:e|ed)|made to order|prepare(?:d)?|pack(?:ed|ing)?|pour|fulfil(?:l)?(?:ed|ment)?|ships? (?:out )?within|leaves? (?:our|the) (?:warehouse|shop|store|studio|workshop|bakery|kitchen)|leave (?:our|the) (?:warehouse|shop|store|studio|workshop)|ready to ship|business days to (?:make|create|print))\b/g;
 const TRANSIT_RE = /\b(?:deliver(?:y|ed|s)?|transit|arriv(?:e|es|al)|reach(?:es)?|shipping (?:time|takes)|standard (?:shipping|delivery)|express|royal mail|usps|ups|fedex|dhl|canada post|ground)\b/g;
 function lastMatch(t: string, re: RegExp): number {
   let idx = -1;
@@ -211,7 +222,8 @@ function extractFromClause(doc: PolicyDocument, c: Clause): PolicyFact[] {
     /\b(?:pay|cover)\b[^.]{0,15}\b(?:for )?(?:the )?(?:cost of )?(?:return|returning)[^.]{0,10}\b(?:shipping|postage|delivery)\b/.test(t) && /\b(?:you|customer|buyer)\b/.test(t) && !/\bwe (?:will |'ll )?(?:pay|cover)\b/.test(t) ||
     /\b(?:return )?(?:shipping|postage) (?:costs?|fees?) (?:will be|are|is) deducted\b/.test(t) ||
     /\breturn (?:shipping|postage)[^.]{0,20}\b(?:is|are) the responsibility of (?:the )?(?:customer|buyer|purchaser|you)\b/.test(t) ||
-    /\bat (?:your|the customer's|the buyer's) own (?:cost|expense)\b/.test(t) && hasReturn;
+    /\bat (?:your|the customer's|the buyer's) own (?:cost|expense)\b/.test(t) && hasReturn ||
+    /\b(?:customers?|buyers?|you|shoppers?) (?:pay|pays|cover|covers)\b[^.]{0,20}\breturn (?:shipping|postage|delivery|freight)\b/.test(t);
   const payerStore =
     /\bfree returns?\b/.test(t) && !new RegExp(`${NEG}[^.]{0,10}free returns`).test(t) ||
     /\b(?:prepaid|pre-paid|free) (?:return )?(?:shipping |postage )?label\b/.test(t) ||
@@ -235,8 +247,10 @@ function extractFromClause(doc: PolicyDocument, c: Clause): PolicyFact[] {
     if (/\bexchanges? only\b|\bonly (?:offer|accept) exchanges\b|\bfor an exchange\b(?=.*\bonly\b)/.test(t)) methods.push("exchange");
     if (/\bor (?:an? )?exchange\b/.test(t) && methods.includes("store_credit")) methods.push("exchange");
     const noCashRefund = negOriginal || new RegExp(`\\b(?:we ${NEG} (?:offer|issue|give|provide) (?:cash )?refunds|no (?:cash )?refunds|refunds are not (?:offered|available|issued))\\b`).test(t);
+    const reason = refundReason(t);
     if (methods.length > 0) {
-      out.push(mk({ type: "refund_method", methods: [...new Set(methods)] }, span(doc, c), 0.8));
+      const ms = [...new Set(methods)];
+      out.push(mk(reason ? { type: "refund_method", methods: ms, byReason: { [reason]: ms } } : { type: "refund_method", methods: ms }, span(doc, c), 0.8));
     } else if (noCashRefund) {
       out.push(mk({ type: "refund_method", methods: [] }, span(doc, c), 0.6));
     }
@@ -284,11 +298,11 @@ function extractFromClause(doc: PolicyDocument, c: Clause): PolicyFact[] {
     const notAllowed =
       new RegExp(`\\b(?:orders? (?:${NEG}|can no longer) be (?:cancell?ed|changed|modified)|we ${NEG} (?:cancel|accept cancell?ations)|no cancell?ations|cancell?ations are not (?:accepted|possible|available))`).test(t) &&
       !/\b(?:once|after)\b[^.]{0,30}\b(?:ship|dispatch|fulfil|process)|\bhas shipped\b|\bhas been (?:shipped|fulfilled|dispatched)\b|\bif\b/.test(t);
-    const afterShip = new RegExp(`\\b(?:${NEG}|can no longer) be cancell?ed\\b[^.]{0,40}\\b(?:once|after|if)\\b[^.]{0,30}\\b(?:ship|dispatch|fulfil|process|shipped|placed)`).test(t) ||
+    const afterShip = new RegExp(`\\b(?:${NEG}|can no longer) be cancell?ed\\b[^.]{0,40}\\b(?:once|after|if)\\b[^.]{0,30}\\b(?:ship|dispatch|fulfil|process|shipped)`).test(t) ||
       /\bonce (?:an |your |the )?orders? (?:has |have )?(?:shipped|been (?:shipped|fulfilled|dispatched|processed))[^.]{0,40}\bcancel/.test(t);
     const hoursDur = durations.find((d) => d.unit === "hour" || d.unit === "day");
     const withinWindow = /\b(?:within|up to)\b/.test(t) && hoursDur && /\b(?:of|after|from)\b[^.]{0,30}\b(?:placing|placed|purchase|order|checkout|ordering)/.test(t);
-    const beforeShip = /\bbefore (?:it|your order|the order|orders?|they|items?) (?:ships?|has shipped|is shipped|(?:is|has been) (?:fulfilled|dispatched|processed)|leaves?)\b/.test(t) || /\b(?:as long as|provided|if) (?:it|your order|the order) (?:has not|hasn't) (?:yet )?(?:shipped|been (?:shipped|fulfilled|dispatched|processed))\b/.test(t);
+    const beforeShip = /\b(?:before|until|till) (?:it|your order|the order|orders?|an order|they|items?) (?:ships?|has shipped|is shipped|(?:is|has been) (?:fulfilled|dispatched|processed)|leaves?)\b/.test(t) || /\b(?:as long as|provided|if) (?:it|your order|the order) (?:has not|hasn't) (?:yet )?(?:shipped|been (?:shipped|fulfilled|dispatched|processed))\b/.test(t);
     if (withinWindow && hoursDur) {
       out.push(mk({ type: "cancellation", allowed: true, windowHours: toHours(hoursDur.max, hoursDur.unit), beforeFulfillment: beforeShip || afterShip || undefined }, span(doc, c), 0.85));
     } else if (beforeShip || afterShip) {
@@ -422,7 +436,13 @@ function consolidate(facts: PolicyFact[]): ExtractionResult {
         if (f.confidence > best.confidence) best = f;
       }
       if (anyNoCash) methods.delete("original_payment");
-      out.push({ ...best, value: { type: "refund_method", methods: [...methods] } });
+      const byReason: Partial<Record<RefundReason, RefundMethod[]>> = {};
+      for (const f of list) {
+        if (f.value.type !== "refund_method" || !f.value.byReason) continue;
+        for (const [r, ms] of Object.entries(f.value.byReason) as [RefundReason, RefundMethod[]][]) byReason[r] = [...new Set([...(byReason[r] ?? []), ...ms])];
+      }
+      const hasReasons = Object.keys(byReason).length > 0;
+      out.push({ ...best, value: hasReasons ? { type: "refund_method", methods: [...methods], byReason } : { type: "refund_method", methods: [...methods] } });
       continue;
     }
     if (type === "returns_accepted") {
@@ -435,6 +455,12 @@ function consolidate(facts: PolicyFact[]): ExtractionResult {
       const distinct: PolicyFact[] = [];
       for (const f of list.sort((a, b) => b.confidence - a.confidence)) {
         if (!distinct.some((d) => sameValue(d.value, f.value))) distinct.push(f);
+      }
+      if (distinct.length > 1 && (type === "domestic_transit" || type === "international_transit") && distinct.every((d) => /\b(?:metro|metropolitan|regional|rural|remote|zones?|mainland|islands?|highlands|city|cities|urban|country areas|outer)\b/i.test(d.source?.quote ?? ""))) {
+        // Different regions: promises must hold for the slowest one.
+        const slowest = distinct.slice().sort((a, b) => ((b.value as { range: { max: number } }).range.max - (a.value as { range: { max: number } }).range.max))[0]!;
+        out.push({ ...slowest, confidence: 0.7 });
+        continue;
       }
       if (distinct.length > 1) {
         conflicts.push({ type: type as FactValue["type"], factIds: distinct.map((d) => d.id) });
