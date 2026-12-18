@@ -13,14 +13,19 @@ import {
   type MerchantSettings,
   type PolicyFact,
 } from "@grounded/core";
-import { DEV_AGENT, DEV_GUARD } from "./cases/dev.js";
+import { DEV_AGENT as DEV_AGENT_BASE, DEV_GUARD as DEV_GUARD_BASE } from "./cases/dev.js";
+import { V1_AGENT, V1_GUARD, V1_STORES } from "./cases/dev-retired-heldout-v1.js";
 import { HELDOUT_AGENT, HELDOUT_GUARD, HELDOUT_STORES } from "./cases/heldout.js";
 import type { AgentCase, GuardCase } from "./cases/types.js";
-import { EVAL_NOW, STORES } from "./stores/index.js";
+import { EVAL_NOW, STORES as DEV_STORES_BASE } from "./stores/index.js";
 import type { EvalStore, GoldFact } from "./stores/types.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = new Set(process.argv.slice(2));
+// Dev = the original dev stores plus the retired v1 held-out set.
+const STORES = [...DEV_STORES_BASE, ...V1_STORES];
+const DEV_GUARD = [...DEV_GUARD_BASE, ...V1_GUARD];
+const DEV_AGENT = [...DEV_AGENT_BASE, ...V1_AGENT];
 const ALL = [...STORES, ...HELDOUT_STORES];
 const storeById = (id: string) => ALL.find((s) => s.id === id)!;
 const settingsFor = (s: EvalStore): MerchantSettings => ({ ...DEFAULT_SETTINGS, handoffResponseTime: "within one business day", ...s.settings });
